@@ -220,6 +220,33 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
 .wiz-steps span{width:2rem;height:2rem;border-radius:50%;background:var(--surface-2);color:var(--ink-soft);display:grid;place-items:center;font-weight:800;font-size:.9rem;line-height:1}
 .wiz-steps span.on{background:var(--maroon);color:#ffe9bd}
 .wiz-steps span.done{background:var(--green);color:#fff}
+/* بچا ہوا مال / منصوبہ / چارٹ */
+.help-box{background:var(--blue-bg);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem 1rem;margin-bottom:1rem}
+.help-box summary{cursor:pointer;font-weight:800;color:var(--blue);min-height:2.5rem}
+.help-box .help-body{font-size:.92rem}
+.stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.7rem}
+.stock-tile{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:.8rem;display:flex;flex-direction:column;gap:.35rem}
+.stock-tile.st-finished{border-color:var(--red);background:var(--red-bg)}
+.stock-tile.st-low{border-color:var(--caramel);background:var(--amber-soft)}
+.stock-tile.st-stale{border-style:dashed}
+.big-stepper{display:flex;align-items:center;gap:.45rem}
+.big-stepper button{width:3.4rem;height:3.4rem;border-radius:12px;border:1.5px solid var(--caramel);background:var(--surface);font-size:1.6rem;font-weight:800;color:var(--maroon);display:grid;place-items:center;padding:0;line-height:1}
+@media (prefers-color-scheme: dark){.big-stepper button{color:var(--amber)}}
+.big-stepper input{width:5rem;text-align:center;font-weight:800;font-size:1.25rem;padding:.4rem .2rem}
+.plan-group{margin-top:1rem}
+.plan-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;margin-bottom:.55rem}
+.plan-row .reason{font-size:.88rem;color:var(--ink-soft);flex-basis:100%}
+.warn-over{color:var(--red);font-weight:800}.warn-under{color:var(--amber-chip);font-weight:800}
+details.editor-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.6rem .85rem;margin-bottom:.55rem}
+details.editor-card summary{cursor:pointer;font-weight:800;min-height:2.6rem}
+#undoBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(5.4rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:110;background:var(--maroon-deep);color:#ffe9bd;border-radius:12px;padding:.55rem .9rem;display:none;gap:.7rem;align-items:center;box-shadow:var(--shadow);max-width:94vw}
+#undoBar.show{display:flex}
+@media (min-width:861px){#undoBar{bottom:1.4rem}}
+.chart-box{overflow-x:auto}
+.chart-box svg{min-width:320px;width:100%;height:auto}
+.seg{display:flex;gap:.45rem;flex-wrap:wrap}
+.seg button.on{background:var(--maroon);color:#ffe9bd;border-color:var(--maroon)}
+
 </style>
 </head>
 <body>
@@ -252,8 +279,20 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
       <input type="password" id="lockCode" class="big-input" inputmode="numeric" maxlength="8" placeholder="•••••" autocomplete="off" />
     </div>
     <div class="gate-err" id="lockErr">کوڈ غلط ہے — دوبارہ لکھیں۔</div>
-    <button class="btn btn-primary btn-big mt" onclick="tryLogin()">اندر جائیں ←</button>
+    <button class="btn btn-primary btn-big mt" id="lockBtn" onclick="tryLogin()">اندر جائیں ←</button>
     <p class="small mt" style="text-align:center">یہی ایک لنک سب بیکریوں کے لیے ہے — اپنا نام چنیں، اپنا کوڈ لگائیں، آپ کا حساب خود آ جائے گا۔ کچھ بھیجنے کی ضرورت نہیں۔</p>
+  </div>
+</div>
+
+<!-- ============ مالک کی منظوری کا انتظار ============ -->
+<div class="gate" id="waitGate">
+  <div class="gate-card" style="text-align:center">
+    <div style="font-size:2.6rem;line-height:1.2" id="waitIcon">⏳</div>
+    <h2 id="waitTitle">مالک کی منظوری کا انتظار ہے</h2>
+    <div class="gate-sub" id="waitBody"></div>
+    <button class="btn btn-primary btn-big mt" id="waitRetryBtn" style="display:none" onclick="waitRetry()">دوبارہ کوشش کریں</button>
+    <button class="btn btn-big mt" onclick="waitBack()">→ واپس — نام اور کوڈ دوبارہ لکھیں</button>
+    <p class="small mt">منظوری ملتے ہی یہ اسکرین خود کھل جائے گی — کچھ بھیجنے یا دوبارہ کوڈ لکھنے کی ضرورت نہیں۔</p>
   </div>
 </div>
 
@@ -299,6 +338,8 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
       <!-- ============ ڈیش بورڈ (مالک) ============ -->
       <section class="view" id="view-dashboard">
         <div class="grid kpis" id="kpiRow"></div>
+        <div id="dashWidgets"></div>
+        <div id="dashPinnedCharts"></div>
         <div id="notOrderedBox" class="mt"></div>
         <div class="flex mt">
           <button class="btn btn-wa" onclick="sendDailySummaryWA()">📲 آج کا خلاصہ واٹس ایپ پر بھیجیں</button>
@@ -396,7 +437,31 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
           </div>
           <p class="small" style="margin:.6rem 0 0">ہر کچن کو صرف اپنی چیزوں کا کل حساب دکھتا ہے — تمام بیکریوں کے آرڈر خود جمع ہو کر۔ چیز تیار ہو تو حالت ”تیار“ کر دیں۔</p>
         </div>
+        <div class="help-box mt"><details><summary>یہ کیا ہے؟ — آسان مثال سے سمجھیں</summary><div class="help-body">یہ کچن کا بورڈ ہے۔ اوپر <b>پکا کیا ہوا بنانے کا منصوبہ</b> آتا ہے — کون سی چیز کتنی بنانی ہے۔ نیچے آج کے آرڈروں کا کل حساب ہے۔ مثال: برفی کے سامنے ”بنانا ہے ۱۰ کلو“ لکھا ہو تو مٹھاس کچن ۱۰ کلو برفی بنائے، شروع کرے تو ”بن رہا ہے“ اور تیار ہو جائے تو ”تیار ہے“ دبا دے۔</div></details></div>
+        <div id="kitchenPlanTasks"></div>
         <div id="kitchenBoards"></div>
+      </section>
+
+      <!-- ============ اگلا کیا بنائیں (حساب) ============ -->
+      <section class="view" id="view-plan">
+        <div class="help-box"><details open><summary>یہ کیا ہے؟ — اگلا کیا بنائیں، کتنا بنائیں، کیا نہ بنائیں</summary><div class="help-body">یہ حساب خود لگتا ہے تاکہ <b>نہ زیادہ بنے، نہ کم</b>۔ مثال: کل برفی کی مانگ ۲۰ کلو ہے، بیکریوں پر ۶ کلو پہلے سے بچا ہے اور ۲ کلو تیار پڑا ہے — تو بنانے کی تجویز ۱۲ کلو آئے گی۔ جس چیز کا مال پہلے سے کافی ہو وہ <b>”نہ بنائیں“</b> میں جائے گی۔ جس چیز کا ضائع مال زیادہ ہوتا ہے وہ <b>”احتیاط — کم بنائیں“</b> میں آئے گی۔ ہر چیز کے نیچے وجہ آسان اردو میں لکھی ہے۔ مقدار بدل سکتے ہیں؛ زیادہ رکھیں تو انتباہ آئے گا کہ ضائع ہونے کا خطرہ ہے، کم رکھیں تو انتباہ آئے گا کہ مال ختم ہو سکتا ہے۔ آخر میں <b>”منصوبہ پکا کریں“</b> دبائیں تو یہ کام اسی کچن کے بورڈ پر چلا جائے گا۔</div></details></div>
+        <div class="card">
+          <div class="field-row">
+            <div class="field"><label for="planDate">کس دن کے لیے بنانا ہے؟</label><input type="date" id="planDate" onchange="renderPlan()" /></div>
+            <div class="field"><label for="planKitchen">کچن چنیں</label><select id="planKitchen" onchange="renderPlan()"></select></div>
+            <div class="field"><label for="planGroup">گروپ</label><select id="planGroup" onchange="renderPlan()"><option value="all">سب دکھائیں</option><option value="make">صرف بنائیں</option><option value="caution">صرف احتیاط — کم بنائیں</option><option value="dont">صرف نہ بنائیں</option></select></div>
+            <div class="field"><label for="planSearch">چیز ڈھونڈیں</label><input type="search" id="planSearch" placeholder="مثلاً: برفی، barfi…" oninput="renderPlan()" /></div>
+            <div class="field"><label for="planSort">ترتیب</label><select id="planSort" onchange="renderPlan()"><option value="qty">زیادہ مقدار پہلے</option><option value="name">نام کے حساب سے</option><option value="urgent">ختم/کم والی پہلے</option></select></div>
+          </div>
+          <div id="planSummary" class="mt" style="font-weight:700"></div>
+          <div class="flex mt">
+            <button class="btn btn-primary" onclick="confirmPlanAll()">✓ سب کچنوں کا منصوبہ پکا کریں</button>
+            <button class="btn" onclick="downloadPlan()">⬇ منصوبہ ڈاؤن لوڈ کریں</button>
+            <button class="btn btn-wa" onclick="sharePlanWA()">📲 واٹس ایپ پر بھیجیں</button>
+            <button class="btn" onclick="resetPlanDraft()">تجویز پر واپس جائیں</button>
+          </div>
+        </div>
+        <div id="planBoards"></div>
       </section>
 
       <!-- ============ روانگی / چالان ============ -->
@@ -416,7 +481,7 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
         <div class="grid kpis" id="demandKpis"></div>
         <div class="card mt">
           <h3>کل کی مانگ — کیا بنانا ہے</h3>
-          <div class="card-sub">کل کے پکے آرڈر + ایڈوانس آرڈر کا کل حساب، ہر چیز کے لیے۔ ساتھ پچھلے 7 دن کی اوسط مانگ — تجویز شدہ بنائی دونوں کو دیکھ کر رکھی گئی ہے۔</div>
+          <div class="card-sub">کل کے پکے آرڈر + ایڈوانس آرڈر، بیکریوں پر بچا ہوا مال گھٹا کر — ”بنائیں“ والی مقدار وہی ہے جو ”اگلا کیا بنائیں“ والے حساب سے آتی ہے، تاکہ نہ زیادہ بنے نہ کم۔</div><div class="flex mt"><button class="btn btn-primary btn-sm" onclick="go('plan')">🧮 اگلا کیا بنائیں — پورا حساب اور منصوبہ پکا کریں</button></div>
           <div class="field mt"><label for="demandSearch">چیز ڈھونڈیں</label><input type="search" id="demandSearch" placeholder="مثلاً: برفی، barfi…" oninput="renderDemand()" /></div>
           <div class="table-wrap mt"><table id="demandTable"></table></div>
         </div>
@@ -472,21 +537,36 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
         </div>
       </section>
 
-      <!-- ============ اسٹاک و ضائع مال ============ -->
+      <!-- ============ بچا ہوا مال (رننگ اسٹاک) و ضائع مال ============ -->
       <section class="view" id="view-stock">
-        <div class="card">
-          <h3>بیکری کا اسٹاک — ختم ہونے والی چیزیں</h3>
-          <div class="card-sub">ہر بیکری اپنا اسٹاک اور روز کی فروخت لکھے۔ جب اسٹاک 2 دن کی فروخت کے برابر رہ جائے تو فیکٹری کو خود خبر مل جاتی ہے — کچن پہلے سے زیادہ بنا کر بھیج سکتا ہے۔</div>
+        <div class="help-box"><details open><summary>یہ کیا ہے؟ — بیکری پر بچا ہوا مال</summary><div class="help-body">ہر بیکری یہاں لکھتی ہے کہ اس کے پاس <b>اس وقت کتنا مال بچا ہے</b>۔ مثال: جلیبی صرف ۱ کلو بچی ہو تو ”−“ ”+“ سے ۱ کر دیں، اور ختم ہو گئی ہو تو بڑا بٹن <b>”ختم ہو گیا“</b> دبا دیں۔ فیکٹری اور ہر کچن کو <b>اسی وقت</b> پتا چل جائے گا کہ کیا ختم ہے اور کیا ختم ہونے والا ہے، تاکہ اگلی بنائی پہلے سے سوچ کر ہو — نہ زیادہ بنے، نہ کم۔ جو اسٹاک آج تازہ نہ کیا گیا ہو اس پر <b>”پرانا اسٹاک“</b> لکھا آئے گا، اس پر بھروسا نہ کریں۔</div></details></div>
+        <div class="grid kpis" id="stockKpis"></div>
+        <div class="card mt" id="lowBoardCard">
+          <h3>🚨 ختم ہونے والا مال — کچن وار بورڈ</h3>
+          <div class="card-sub">سب سے بری حالت پہلے: پہلے ختم شدہ، پھر ختم ہونے والا، پھر پرانا اسٹاک۔ ہر کچن اپنی چیزیں دیکھ کر اگلی بنائی کا فیصلہ کرے۔</div>
+          <div class="field-row mt">
+            <div class="field"><label for="lowSearch">چیز / بیکری ڈھونڈیں</label><input type="search" id="lowSearch" placeholder="مثلاً: جلیبی، سموسہ…" oninput="renderStock()" /></div>
+            <div class="field"><label for="lowFilter">حالت</label><select id="lowFilter" onchange="renderStock()"><option value="all">ختم + کم + پرانا</option><option value="finished">صرف ختم ہو گیا</option><option value="low">صرف ختم ہونے والا</option><option value="stale">صرف پرانا اسٹاک</option></select></div>
+            <div class="field"><label for="lowSort">ترتیب</label><select id="lowSort" onchange="renderStock()"><option value="worst">بری حالت پہلے</option><option value="branch">بیکری کے حساب سے</option><option value="item">چیز کے حساب سے</option></select></div>
+          </div>
+          <div id="lowBoard" class="mt"></div>
+        </div>
+        <div class="card mt">
+          <h3>بچا ہوا مال لکھیں / بدلیں</h3>
+          <div class="card-sub">بڑے ”−“ ”+“ بٹنوں سے مقدار بدلیں یا خانے میں خود لکھیں۔ ہر تبدیلی خود محفوظ ہو جاتی ہے اور وقت بھی لکھا جاتا ہے۔ ”کم کی حد“ مالک ترتیبات میں ہر چیز کے لیے رکھ سکتا ہے — اس حد پر یا اس سے نیچے آتے ہی چیز ”ختم ہونے والا“ ہو جاتی ہے۔</div>
           <div class="field-row mt">
             <div class="field"><label for="stockBranch">بیکری</label><select id="stockBranch" onchange="renderStock()"></select></div>
+            <div class="field"><label for="stockSearch">چیز ڈھونڈیں</label><input type="search" id="stockSearch" placeholder="مثلاً: رسک، بریڈ، bun…" oninput="renderStock()" /></div>
+            <div class="field"><label for="stockFilter">دکھائیں</label><select id="stockFilter" onchange="renderStock()"><option value="all">سب چیزیں</option><option value="finished">صرف ختم ہو گیا</option><option value="low">صرف ختم ہونے والا</option><option value="ok">صرف موجود ہے</option><option value="stale">صرف پرانا / نہیں لکھا</option></select></div>
+            <div class="field"><label for="stockSort">ترتیب</label><select id="stockSort" onchange="renderStock()"><option value="kitchen">کچن کے حساب سے</option><option value="worst">بری حالت پہلے</option><option value="name">نام کے حساب سے</option><option value="qty">کم مقدار پہلے</option></select></div>
           </div>
-          <div class="field mt"><label for="stockSearch">چیز ڈھونڈیں</label><input type="search" id="stockSearch" placeholder="مثلاً: رسک، بریڈ، bun…" oninput="renderStock()" /></div>
           <div id="stockAlerts" class="mt"></div>
-          <div class="table-wrap mt"><table id="stockTable"></table></div>
+          <div id="stockTiles" class="mt"></div>
         </div>
         <div class="grid two-col mt">
           <div class="card">
             <h3>ضائع مال لکھیں</h3>
+            <div class="card-sub">جو مال خراب، باسی یا زیادہ بن کر ضائع ہوا وہ یہاں لکھیں — اسی سے بنانے کا حساب اگلی بار احتیاط کرے گا۔</div>
             <div class="field-row mt">
               <div class="field"><label for="wstDate">تاریخ</label><input type="date" id="wstDate" /></div>
               <div class="field"><label for="wstBranch">بیکری / کچن</label><select id="wstBranch"></select></div>
@@ -541,6 +621,44 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
             </div>
           </div>
           <div id="repBody" class="mt"></div>
+        </div>
+      </section>
+
+      <!-- ============ اپنا چارٹ بنائیں ============ -->
+      <section class="view" id="view-charts">
+        <div class="help-box"><details open><summary>یہ کیا ہے؟ — اپنا چارٹ خود بنائیں</summary><div class="help-body">چارٹ یعنی تصویری حساب — لمبی لکیر کا مطلب زیادہ، چھوٹی کا مطلب کم۔ مثال: ”ضائع مال“ چن کر مہینہ وار چارٹ بنائیں تو ایک نظر میں پتا چل جائے گا کس مہینے نقصان زیادہ ہوا۔ چارٹ کو نام دے کر محفوظ کریں، بعد میں بدل یا حذف بھی کر سکتے ہیں، اور پسند آئے تو <b>ڈیش بورڈ پر لگا</b> دیں تاکہ روز خود دکھے۔</div></details></div>
+        <div class="card">
+          <h3 id="chartFormTitle">نیا چارٹ بنائیں</h3>
+          <div class="field-row mt">
+            <div class="field"><label for="chName">چارٹ کا نام</label><input type="text" id="chName" placeholder="مثلاً: مہینے کا ضائع مال" /></div>
+            <div class="field"><label for="chMetric">کیا دکھانا ہے؟</label><select id="chMetric" onchange="renderChartPreview()">
+              <option value="dispatch">بھیجا گیا مال (قیمت)</option><option value="production">بنائی (منصوبے کی مقدار)</option>
+              <option value="wastage">ضائع مال (نقصان)</option><option value="fines">جرمانے</option>
+              <option value="payments">وصولی (ادائیگیاں)</option><option value="stocklow">ختم/کم اسٹاک کی گنتی</option>
+            </select></div>
+            <div class="field"><label for="chPeriod">وقت کی تقسیم</label><select id="chPeriod" onchange="renderChartPreview()"><option value="daily">روز وار</option><option value="weekly">ہفتہ وار</option><option value="monthly">مہینہ وار</option><option value="custom">اپنی تاریخیں (روز وار)</option></select></div>
+            <div class="field"><label for="chType">چارٹ کی قسم</label><select id="chType" onchange="renderChartPreview()"><option value="bar">کھڑی لکیریں (بار)</option><option value="line">لکیر والا</option></select></div>
+          </div>
+          <div class="field-row mt">
+            <div class="field"><label for="chFrom">کس تاریخ سے</label><input type="date" id="chFrom" onchange="renderChartPreview()" /></div>
+            <div class="field"><label for="chTo">کس تاریخ تک</label><input type="date" id="chTo" onchange="renderChartPreview()" /></div>
+            <div class="field"><label for="chBranch">بیکری (اگر چاہیں)</label><select id="chBranch" onchange="renderChartPreview()"></select></div>
+            <div class="field"><label for="chKitchen">کچن (اگر چاہیں)</label><select id="chKitchen" onchange="renderChartPreview()"></select></div>
+            <div class="field"><label for="chItem">چیز (اگر چاہیں)</label><select id="chItem" onchange="renderChartPreview()"></select></div>
+          </div>
+          <div id="chartPreview" class="mt"></div>
+          <div class="flex mt">
+            <button class="btn btn-primary" onclick="saveChart()">چارٹ محفوظ کریں ✓</button>
+            <button class="btn" onclick="clearChartForm()">نیا چارٹ شروع کریں</button>
+          </div>
+        </div>
+        <div class="card mt">
+          <h3>میرے محفوظ چارٹ</h3>
+          <div class="field-row mt">
+            <div class="field"><label for="chartSearch">چارٹ ڈھونڈیں</label><input type="search" id="chartSearch" placeholder="چارٹ کا نام لکھیں…" oninput="renderChartList()" /></div>
+            <div class="field"><label for="chartSort">ترتیب</label><select id="chartSort" onchange="renderChartList()"><option value="new">نیا پہلے</option><option value="name">نام کے حساب سے</option><option value="pinned">ڈیش بورڈ والے پہلے</option></select></div>
+          </div>
+          <div id="chartList" class="mt"></div>
         </div>
       </section>
 
@@ -637,8 +755,11 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
         <div class="card mt">
           <h3>چیزیں اور قیمتیں (فیکٹری ریٹ لسٹ)</h3>
           <div class="card-sub">قیمتیں بیکری کو آرڈر والی اسکرین پر بھی دکھتی ہیں تا کہ اسے اپنے آرڈر کی قیمت پتا ہو۔ حساب کتاب انہی قیمتوں سے بنتا ہے۔ ”دستیاب / دستیاب نہیں“ سے ہر چیز کھول یا بند کر سکتے ہیں — جو چیز موجود نہیں، بیکری اس پر آج کا آرڈر نہیں دے سکتی، صرف ایڈوانس آرڈر دے سکتی ہے۔ چیز حذف کرنے سے پرانے آرڈروں میں اس کا نام پھر بھی دکھتا رہے گا۔</div>
-          <div class="field mt"><label for="itemSearch">چیز ڈھونڈیں</label><input type="search" id="itemSearch" placeholder="چیز کا نام لکھیں…" oninput="renderSettings()" /></div>
-          <div class="table-wrap mt"><table id="itemsTable"></table></div>
+          <div class="field-row mt">
+            <div class="field"><label for="itemSearch">چیز ڈھونڈیں</label><input type="search" id="itemSearch" placeholder="چیز کا نام لکھیں…" oninput="renderItemsTable()" /></div>
+            <div class="field"><label for="itemSort">ترتیب</label><select id="itemSort" onchange="renderItemsTable()"><option value="kitchen">کچن کے حساب سے</option><option value="name">نام کے حساب سے</option><option value="rate">قیمت — زیادہ پہلے</option><option value="inactive">بند چیزیں پہلے</option></select></div>
+          </div>
+          <div id="itemsTable" class="mt"></div>
           <div class="field-row mt">
             <div class="field"><label>نئی چیز — نام (انگریزی)</label><input type="text" id="newItemName" placeholder="مثلاً: Rasmalai" /></div>
             <div class="field"><label>اردو نام (تلاش کے لیے)</label><input type="text" id="newItemUrdu" placeholder="مثلاً: رس ملائی" /></div>
@@ -646,7 +767,11 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
             <div class="field"><label>کچن</label><select id="newItemKitchen"></select></div>
             <div class="field"><label>اکائی</label><select id="newItemUnit"><option>kg</option><option>pcs</option><option>dozen</option><option>tray</option><option>pack</option></select></div>
             <div class="field"><label>قیمت (روپے)</label><input type="number" id="newItemRate" min="0" placeholder="0" /></div>
+            <div class="field"><label>قسم</label><select id="newItemCat"></select></div>
+            <div class="field"><label>کم کی حد (اس پر ”ختم ہونے والا“)</label><input type="number" id="newItemLow" min="0" step="0.25" placeholder="خالی = خود کار" /></div>
+            <div class="field"><label>ایک بار میں کتنا بنتا ہے؟ (بیچ)</label><input type="number" id="newItemBatch" min="0" step="0.25" placeholder="مثلاً: 5" /></div>
           </div>
+          <p class="small">”ایک بار میں کتنا بنتا ہے“ مثال: جلیبی ایک کڑاہی میں ۵ کلو بنتی ہے تو ۵ لکھیں — حساب تجویز کو ۵، ۱۰، ۱۵ جیسی پوری کڑاہیوں میں رکھے گا۔</p>
           <div class="flex mt"><button class="btn btn-amber" onclick="addItem()">+ چیز شامل کریں</button></div>
         </div>
 
@@ -669,6 +794,52 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
             <input type="text" id="newExpCat" placeholder="نئی قسم — مثلاً: مرمت" style="flex:1;min-width:160px" />
             <button class="btn btn-amber" onclick="addExpCat()">+ قسم شامل کریں</button>
           </div>
+        </div>
+
+        <div class="card mt">
+          <h3>🧮 بنانے کے حساب کی ترتیبات</h3>
+          <div class="card-sub">یہ عدد ”اگلا کیا بنائیں“ والے حساب میں استعمال ہوتے ہیں۔ مثال: اضافی مانگ ۱۰٪ رکھیں تو حساب ہر چیز پر دس فیصد زیادہ رکھے گا تاکہ مال کم نہ پڑے۔ ضائع مال کی حد سے اوپر والی چیز ”احتیاط — کم بنائیں“ میں جائے گی۔</div>
+          <div class="field-row mt">
+            <div class="field"><label for="calcAvgDays">پچھلے کتنے دن کی اوسط دیکھیں؟</label><input type="number" id="calcAvgDays" min="7" max="90" /></div>
+            <div class="field"><label for="calcExtraPct">اضافی مانگ (فیصد ٪)</label><input type="number" id="calcExtraPct" min="0" max="100" /></div>
+            <div class="field"><label for="calcWasteDays">ضائع مال کتنے دن کا دیکھیں؟</label><input type="number" id="calcWasteDays" min="7" max="90" /></div>
+            <div class="field"><label for="calcWastePct">احتیاط کی حد — ضائع مال (فیصد ٪)</label><input type="number" id="calcWastePct" min="1" max="90" /></div>
+            <div class="field"><label for="calcStaleHours">اسٹاک کتنے گھنٹے بعد پرانا مانا جائے؟</label><input type="number" id="calcStaleHours" min="1" max="168" /></div>
+          </div>
+          <div class="flex mt"><button class="btn btn-primary" onclick="saveCalcSettings()">حساب کی ترتیبات محفوظ کریں</button></div>
+        </div>
+
+        <div class="card mt">
+          <h3>👨‍🍳 کچن — نئے بنائیں، بدلیں، ترتیب دیں</h3>
+          <div class="card-sub">یہ کیا ہے؟ کچن وہ جگہ ہے جہاں چیزیں بنتی ہیں، جیسے مٹھاس کچن۔ نیا کچن بنا کر اس کی چیزیں اس میں ڈال دیں تو اس کا الگ بورڈ اور الگ بنانے کا منصوبہ بنے گا۔ جس کچن میں چیزیں ہوں وہ حذف نہیں ہوگا — پہلے چیزیں دوسرے کچن میں ڈالیں، یا اسے ”بند“ کر دیں؛ پرانا ریکارڈ نہیں مٹے گا۔</div>
+          <div class="field mt"><label for="kitchenSearchSet">کچن ڈھونڈیں</label><input type="search" id="kitchenSearchSet" placeholder="کچن کا نام لکھیں…" oninput="renderKitchenEditor()" /></div>
+          <div id="kitchenEditor" class="mt"></div>
+          <div class="field-row mt">
+            <div class="field"><label>نئے کچن کا نام (انگریزی)</label><input type="text" id="newKitchenName" placeholder="مثلاً: Frozen Section" /></div>
+            <div class="field"><label>اردو نام</label><input type="text" id="newKitchenUrdu" placeholder="مثلاً: فروزن سیکشن" /></div>
+            <div class="field"><label>رنگ</label><input type="color" id="newKitchenColor" value="#7a4a1e" style="min-height:3rem;padding:.2rem" /></div>
+            <div class="field"><label>&nbsp;</label><button class="btn btn-amber" onclick="addKitchen()">+ کچن شامل کریں</button></div>
+          </div>
+        </div>
+
+        <div class="card mt">
+          <h3>🗂 قسمیں اور اکائیاں</h3>
+          <div class="card-sub">قسم یعنی چیز کس گروپ کی ہے (مثلاً مٹھائی، کیک) اور اکائی یعنی ناپ (کلو، دانہ، درجن)۔ نئی قسم یا اکائی بنا کر چیزوں میں لگا سکتے ہیں۔ جو قسم/اکائی کسی چیز میں لگی ہو وہ حذف نہیں ہوگی — پہلے چیز بدل لیں۔</div>
+          <h4 style="margin:.8rem 0 .2rem">قسمیں</h4>
+          <div id="catEditor" class="mt"></div>
+          <div class="flex mt"><input type="text" id="newCatName" placeholder="نئی قسم — مثلاً: فروزن" style="flex:1;min-width:160px" /><button class="btn btn-amber" onclick="addCat()">+ قسم شامل کریں</button></div>
+          <h4 style="margin:1rem 0 .2rem">اکائیاں</h4>
+          <div id="unitEditor" class="mt"></div>
+          <div class="field-row mt">
+            <div class="field"><label>نئی اکائی (انگریزی)</label><input type="text" id="newUnitName" placeholder="مثلاً: box" /></div>
+            <div class="field"><label>اردو نام</label><input type="text" id="newUnitUrdu" placeholder="مثلاً: ڈبہ" /></div>
+            <div class="field"><label>&nbsp;</label><button class="btn btn-amber" onclick="addUnit()">+ اکائی شامل کریں</button></div>
+          </div>
+        </div>
+
+        <div class="card mt" id="securityCard">
+          <h3>🔐 بندش اور منظور شدہ فون</h3>
+          <div id="securityBody" class="mt"></div>
         </div>
 
         <div class="card mt">
@@ -703,6 +874,7 @@ pre.rep-text{white-space:pre-wrap;font-family:inherit;font-size:.95rem;line-heig
 <!-- کھڑکی (موڈل) -->
 <div class="overlay" id="modalOverlay"><div class="modal" id="modalBox"></div></div>
 
+<div id="undoBar" role="status"><span id="undoText"></span><button class="btn btn-amber btn-sm" onclick="doUndo()">واپس لائیں ↩</button><button class="btn btn-sm" onclick="hideUndo()">رہنے دیں</button></div>
 <div id="toast"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -721,7 +893,12 @@ var firebaseConfig = {
   messagingSenderId: "985871628421",
   appId: "1:985871628421:web:537a8eee6ecfa4511111ec"
 };
-var FB = { db:null, ready:false, bootDone:false };
+var FB = { db:null, ready:false, bootDone:false, uid:null, ownSession:null, ownUnsub:null, waitUnsub:null, migrationDone:false, settingsNeedsWrite:false, bakeriesNeedScrub:false, bakeriesListenerStarted:false, scrubDone:false };
+var SESSIONS = [];
+var AUDIT_LOG = [];
+var loginFails = 0;
+var loginLockUntil = 0;
+var pendingLoginWho = 'owner';
 var NOTIF_KEY = 'rehmani_notifs_cache_v1';
 /* خفیہ کوڈ کا محفوظ نشان (SHA-256) — اصل کوڈ کبھی محفوظ نہیں ہوتا */
 var sha256 = function a(ascii){
@@ -780,6 +957,19 @@ function sha256hex(s){ return sha256(String(s)); }
 var KITCHENS = ['Mithaas (Sweets)','Oven Bakery','Namkeen','Cake & Pastry'];
 var KITCHEN_UR = {'Mithaas (Sweets)':'مٹھاس (مٹھائی)','Oven Bakery':'اوون بیکری','Namkeen':'نمکین','Cake & Pastry':'کیک اور پیسٹری'};
 var KITCHEN_COLORS = {'Mithaas (Sweets)':'#a03a5c','Oven Bakery':'#b06a1e','Namkeen':'#5c7a1e','Cake & Pastry':'#5b4a9e'};
+function defaultKitchens(){ return KITCHENS.map(function(k,i){ return {id:k, name:k, ur:KITCHEN_UR[k], color:KITCHEN_COLORS[k], order:i, active:true}; }); }
+function defaultCats(){ return [{id:'cat-sweets',name:'مٹھائی',active:true},{id:'cat-bakery',name:'بیکری',active:true},{id:'cat-namkeen',name:'نمکین',active:true},{id:'cat-cake',name:'کیک اور پیسٹری',active:true}]; }
+function defaultUnits(){ return [{id:'kg',name:'kg',ur:'کلو',active:true},{id:'pcs',name:'pcs',ur:'دانہ',active:true},{id:'dozen',name:'dozen',ur:'درجن',active:true},{id:'tray',name:'tray',ur:'ٹرے',active:true},{id:'pack',name:'pack',ur:'پیکٹ',active:true}]; }
+function defaultCalc(){ return {avgDays:28, extraPct:10, wastageDays:30, wastagePct:10, staleHours:24}; }
+function kitchenList(includeInactive){ var ks=(S.kitchens&&S.kitchens.length?S.kitchens:defaultKitchens()).slice().sort(function(a,b){return (a.order||0)-(b.order||0);}); return includeInactive?ks:ks.filter(function(k){return k.active!==false;}); }
+function kitchenIds(includeInactive){ return kitchenList(includeInactive).map(function(k){return k.id;}); }
+function kitchenById(id){ return (S.kitchens||[]).find(function(k){return k.id===id;}) || defaultKitchens().find(function(k){return k.id===id;}) || null; }
+function kitchenUr(id){ var k=kitchenById(id); return k?(k.ur||k.name):(KITCHEN_UR[id]||id||'کچن'); }
+function kitchenColor(id){ var k=kitchenById(id); return k?(k.color||'#666'):(KITCHEN_COLORS[id]||'#666'); }
+function catName(id){ var c=(S.itemCats||[]).find(function(x){return x.id===id;}); return c?c.name:''; }
+function unitUr(u){ var x=(S.units||[]).find(function(y){return y.id===u;}); return x?(x.ur||x.name):u; }
+function activeBranches(){ return (S.branches||[]).filter(function(b){ return !b._stub && b.active!==false; }); }
+function calcCfg(){ return Object.assign(defaultCalc(), (S.settings&&S.settings.calc)||{}); }
 var STATUSES = ['Pending','Confirmed','In Production','Dispatched','Received'];
 var STATUS_UR = {'Pending':'باقی ہے','Confirmed':'پکا ہو گیا','In Production':'بن رہا ہے','Dispatched':'بھیج دیا','Received':'مل گیا'};
 var STATUS_CHIP = {'Pending':'chip-pending','Confirmed':'chip-confirmed','In Production':'chip-production','Dispatched':'chip-done','Received':'chip-done'};
@@ -817,16 +1007,17 @@ function defaultItems(){
     ['Chocolate Cake','Cake & Pastry','pcs',650],['Cream Roll','Cake & Pastry','pcs',70],
     ['Donut','Cake & Pastry','pcs',90],['Small Pizza','Cake & Pastry','pcs',250]
   ];
-  return raw.map(function(r,i){ return {id:'it'+(i+1), name:r[0], kitchen:r[1], unit:r[2], rate:r[3], available:true}; });
+  var catByKitchen={'Mithaas (Sweets)':'cat-sweets','Oven Bakery':'cat-bakery','Namkeen':'cat-namkeen','Cake & Pastry':'cat-cake'};
+  return raw.map(function(r,i){ return {id:'it'+(i+1), name:r[0], kitchen:r[1], unit:r[2], rate:r[3], available:true, category:catByKitchen[r[1]]||'', lowThreshold:0, batchSize:0, archived:false}; });
 }
-function baseSettings(){ return {cutoff:'10:00', fineLate:300, fineMissed:300, lateFineEnabled:true, ownerCodeHash:'', factoryName:DEFAULT_FACTORY, factoryPhone:''}; }
+function baseSettings(){ return {cutoff:'10:00', fineLate:300, fineMissed:300, lateFineEnabled:true, ownerCodeHash:'', factoryName:DEFAULT_FACTORY, factoryPhone:'', lockEnforced:false, schemaVersion:5, calc:defaultCalc()}; }
 function emptyState(){
-  return { settings:baseSettings(), branches:[], items:defaultItems(), standing:{}, orders:[], dispatches:[], payments:[], fines:[], expenses:[], expenseCats:DEFAULT_EXP_CATS.slice(), wastage:[], stock:{}, prod:{}, notifs:[], notifSeenAt:0, setupDone:false, demo:false, seq:1000 };
+  return { settings:baseSettings(), branches:[], branchList:[], items:defaultItems(), standing:{}, orders:[], dispatches:[], payments:[], fines:[], expenses:[], expenseCats:DEFAULT_EXP_CATS.slice(), wastage:[], stock:{}, prod:{}, plans:[], kitchens:defaultKitchens(), itemCats:defaultCats(), units:defaultUnits(), customCharts:[], notifs:[], notifSeenAt:0, setupDone:false, demo:false, seq:1000 };
 }
 function defaultBranches(){
   var names = ['مین بازار بیکری','اسٹیشن روڈ بیکری','کالج روڈ بیکری','پرانا شہر بیکری','نئی آبادی بیکری'];
   var areas = ['مین بازار','اسٹیشن روڈ','کالج روڈ','پرانا شہر','نئی آبادی'];
-  return names.map(function(n,i){ return {id:'b'+(i+1), name:n, ownerName:'', phone:'', area:areas[i], creditLimit:50000, codeHash:sha256hex(String((i+1)*11111))}; });
+  return names.map(function(n,i){ return {id:'b'+(i+1), name:n, ownerName:'', phone:'', area:areas[i], creditLimit:50000, active:true, note:'', codeHash:sha256hex(String((i+1)*11111))}; });
 }
 
 /* ---------- مثالی ڈیٹا (سیکھنے کے لیے) ---------- */
@@ -878,6 +1069,10 @@ function seedState(){
       st.stock[b.id][it.id] = {qty: Math.round(stockQty), sale: sale};
     });
   });
+  branches.forEach(function(b,bi){ Object.keys(st.stock[b.id]).forEach(function(k,ii){ st.stock[b.id][k].updatedAt = Date.now() - ((bi===2&&ii%3===0)? 30*3600000 : (2+ii%5)*3600000); st.stock[b.id][k].updatedBy = b.name; }); });
+  if(st.stock.b2 && st.stock.b2.it9) st.stock.b2.it9.qty = 0;
+  st.plans.push({id:uid('plan'), date:t, kitchenId:'Mithaas (Sweets)', status:'confirmed', items:{it1:{qty:12,suggested:12,state:'Banana Shuru'},it4:{qty:15,suggested:15,state:'Pending'}}, confirmedBy:'مالک (مثال)', confirmedAt:Date.now()-7200000});
+  st.customCharts.push({id:uid('chart'), name:'مثال: روز کا بھیجا مال', metric:'dispatch', period:'daily', chartType:'bar', from:addDays(t,-6), to:t, branchId:'', kitchenId:'', itemId:'', pinned:false, createdAt:Date.now()-86400000});
   st.wastage.push({id:uid('wst'), date:addDays(t,-1), branchId:'b1', itemId:'it4', qty:1.5, reason:'returned'});
   st.wastage.push({id:uid('wst'), date:t, branchId:'b5', itemId:'it13', qty:6, reason:'expired'});
   st.expenses.push({id:uid('exp'), date:addDays(t,-2), category:'گیس', amount:18500, note:'گیس بل (مثال)'});
@@ -893,46 +1088,122 @@ function seedState(){
    لوکل اسٹوریج صرف اطلاعات کی عارضی نقل کے لیے ہے، اصل ریکارڈ کبھی نہیں۔ */
 function validState(x){ return x && Array.isArray(x.branches) && Array.isArray(x.items) && Array.isArray(x.orders) && x.settings; }
 function cloneObj(o){ return JSON.parse(JSON.stringify(o)); }
-var ARR_COLLS = { branches:'bakeries', items:'items', orders:'orders', dispatches:'dispatches', payments:'payments', fines:'fines', expenses:'expenses', wastage:'wastage' };
+var ARR_COLLS = { branches:'bakeries', items:'items', orders:'orders', dispatches:'dispatches', payments:'payments', fines:'fines', expenses:'expenses', wastage:'wastage', plans:'kitchenPlans' };
 var lastSynced = null;
 var writeChain = Promise.resolve();
 var SNAP_CACHE = [];
-function emptySyncedRep(){ return { settings:'', colls:{branches:{},items:{},orders:{},dispatches:{},payments:{},fines:{},expenses:{},wastage:{}}, stock:{}, standing:{}, prod:{} }; }
+function emptySyncedRep(){ return { settings:'', private:'', secrets:{}, colls:{branches:{},items:{},orders:{},dispatches:{},payments:{},fines:{},expenses:{},wastage:{},plans:{}}, stock:{}, standing:{}, prod:{} }; }
+function lockEnforced(){ return !!(S.settings && S.settings.lockEnforced); }
 function packSettingsDoc(){
   var d = cloneObj(S.settings);
+  delete d.branchList;
   d.expenseCats = S.expenseCats; d.seq = S.seq; d.demo = !!S.demo; d.setupDone = !!S.setupDone;
+  d.kitchens = S.kitchens && S.kitchens.length ? S.kitchens : defaultKitchens();
+  d.itemCats = S.itemCats && S.itemCats.length ? S.itemCats : defaultCats();
+  d.units = S.units && S.units.length ? S.units : defaultUnits();
+  d.customCharts = S.customCharts || [];
+  d.lockEnforced = !!S.settings.lockEnforced;
+  d.schemaVersion = Math.max(5, +S.settings.schemaVersion||0);
+  /* لاک اسکرین کے لیے صرف نام اور شناخت — کوڈ کا نشان کبھی اس عوامی دستاویز میں نہیں */
+  d.branchList = (S.branches||[]).filter(function(b){ return b.active!==false; }).map(function(b){ return {id:b.id, name:b.name}; });
+  /* بندش نافذ ہو تو مالک کے کوڈ کا نشان عوامی دستاویز سے نکل جاتا ہے (صرف settings/private میں رہتا ہے) */
+  if(d.lockEnforced) delete d.ownerCodeHash;
   return d;
 }
 function buildSyncedRep(){
-  var rep = { settings: JSON.stringify(packSettingsDoc()), colls:{}, stock:{}, standing:{}, prod:{} };
+  var rep = { settings: JSON.stringify(packSettingsDoc()), private:'', secrets:{}, colls:{}, stock:{}, standing:{}, prod:{} };
+  if(S.settings && S.settings.ownerCodeHash) rep.private = JSON.stringify({ownerCodeHash: S.settings.ownerCodeHash});
   Object.keys(ARR_COLLS).forEach(function(key){
     rep.colls[key] = {};
-    (S[key]||[]).forEach(function(it, i){ var d = cloneObj(it); d._ord = i; rep.colls[key][it.id] = JSON.stringify(d); });
+    (S[key]||[]).forEach(function(it, i){
+      var d = cloneObj(it); delete d._stub; d._ord = i;
+      /* بندش نافذ ہو تو بیکری کے کوڈ کا نشان اس کی عوامی دستاویز میں نہیں رہتا — صرف branchSecrets میں */
+      if(key==='branches' && lockEnforced()) delete d.codeHash;
+      rep.colls[key][it.id] = JSON.stringify(d);
+    });
+  });
+  (S.branches||[]).forEach(function(b){
+    if(b.codeHash) rep.secrets[b.id] = JSON.stringify({branchId:b.id, codeHash:b.codeHash});
   });
   Object.keys(S.stock||{}).forEach(function(bid){ rep.stock[bid] = JSON.stringify({entries: S.stock[bid]}); });
   Object.keys(S.standing||{}).forEach(function(bid){ rep.standing[bid] = JSON.stringify({items: S.standing[bid]}); });
   Object.keys(S.prod||{}).forEach(function(dt){ rep.prod[dt] = JSON.stringify({states: S.prod[dt]}); });
   return rep;
 }
+/* بنیاد (آخری ہم آہنگ حالت) دوبارہ رکھنا — خفیہ دستاویزات کی پہلی منتقلی باقی ہو تو
+   ان کی بنیاد خالی رکھی جاتی ہے تاکہ مالک کے پہلے داخلے پر وہ ضرور لکھی جائیں۔ */
+function resetBaseline(){
+  var rep = buildSyncedRep();
+  if(!FB.migrationDone){ rep.secrets = {}; rep.private = ''; }
+  lastSynced = rep;
+}
+function opAllowed(op){
+  if(isOwner()) return true;
+  var bid = myBranchId();
+  if(op.c==='settings' && op.id==='private') return false;
+  if(op.c==='branchSecrets') return op.id===bid && !op.del;
+  if(!lockEnforced()) return true;
+  /* بندش نافذ: بیکری صرف اپنے ریکارڈ لکھ سکتی ہے — باقی سب سرور کے اصول بھی روکیں گے */
+  if(op.c==='settings' || op.c==='bakeries' || op.c==='items' || op.c==='expenses' || op.c==='prod' || op.c==='standing' || op.c==='snapshots' || op.c==='kitchenPlans') return false;
+  if(op.c==='stock') return op.id===bid && !op.del;
+  if(op.c==='payments') return false;
+  if((op.c==='dispatches' || op.c==='fines') && op.del) return false;
+  if(['orders','dispatches','fines','wastage'].indexOf(op.c)>=0){
+    var branchId = null;
+    if(op.data) branchId = op.data.branchId;
+    else if(op.oldJson){ try{ branchId = JSON.parse(op.oldJson).branchId; }catch(e){} }
+    return branchId===bid;
+  }
+  return false;
+}
 function persist(){
   saveNotifCache();
-  if(!FB.db || !FB.bootDone || !lastSynced) return;
+  if(!FB.db || !FB.bootDone || !lastSynced || !session) return;
   var rep = buildSyncedRep();
   var ops = [];
-  if(rep.settings !== lastSynced.settings) ops.push({c:'settings', id:'public', data: JSON.parse(rep.settings)});
+  if(rep.settings !== lastSynced.settings || (isOwner() && FB.settingsNeedsWrite))
+    ops.push({c:'settings', id:'public', data: JSON.parse(rep.settings), section:'settings', key:null});
+  if(rep.private !== lastSynced.private){
+    if(rep.private) ops.push({c:'settings', id:'private', data: JSON.parse(rep.private), section:'private', key:null});
+    else if(lastSynced.private) ops.push({c:'settings', id:'private', del:true, section:'private', key:null});
+  }
   Object.keys(ARR_COLLS).forEach(function(key){
     var now = rep.colls[key], old = lastSynced.colls[key] || {};
-    Object.keys(now).forEach(function(id){ if(old[id] !== now[id]) ops.push({c:ARR_COLLS[key], id:id, data: JSON.parse(now[id])}); });
-    Object.keys(old).forEach(function(id){ if(!(id in now)) ops.push({c:ARR_COLLS[key], id:id, del:true}); });
+    Object.keys(now).forEach(function(id){ if(old[id] !== now[id]) ops.push({c:ARR_COLLS[key], id:id, data: JSON.parse(now[id]), section:'colls', collKey:key, key:id}); });
+    Object.keys(old).forEach(function(id){ if(!(id in now)) ops.push({c:ARR_COLLS[key], id:id, del:true, oldJson:old[id], section:'colls', collKey:key, key:id}); });
   });
+  Object.keys(rep.secrets).forEach(function(id){ if(lastSynced.secrets[id] !== rep.secrets[id]) ops.push({c:'branchSecrets', id:id, data: JSON.parse(rep.secrets[id]), section:'secrets', key:id}); });
+  Object.keys(lastSynced.secrets||{}).forEach(function(id){ if(!(id in rep.secrets)) ops.push({c:'branchSecrets', id:id, del:true, section:'secrets', key:id}); });
   ['stock','standing','prod'].forEach(function(key){
     var now = rep[key], old = lastSynced[key] || {};
-    Object.keys(now).forEach(function(id){ if(old[id] !== now[id]) ops.push({c:key, id:id, data: JSON.parse(now[id])}); });
-    Object.keys(old).forEach(function(id){ if(!(id in now)) ops.push({c:key, id:id, del:true}); });
+    Object.keys(now).forEach(function(id){ if(old[id] !== now[id]) ops.push({c:key, id:id, data: JSON.parse(now[id]), section:key, key:id}); });
+    Object.keys(old).forEach(function(id){ if(!(id in now)) ops.push({c:key, id:id, del:true, section:key, key:id}); });
   });
-  lastSynced = rep;
-  if(ops.length){
-    writeChain = writeChain.then(function(){ return runOps(ops); }).catch(function(e){ if(window.console) console.warn('محفوظ کرنے میں مسئلہ:', e); });
+  var allowed = [], newLast = cloneObj(rep);
+  ops.forEach(function(op){
+    if(opAllowed(op)){ allowed.push(op); return; }
+    /* جو لکھائی اس کردار کو اجازت نہیں، اس کی بنیاد پرانی رکھی جاتی ہے تاکہ
+       اجازت والا کردار (مالک) بعد میں اسے لکھ سکے — ڈیٹا ضائع نہیں ہوتا */
+    if(op.section==='settings') newLast.settings = lastSynced.settings;
+    else if(op.section==='private') newLast.private = lastSynced.private;
+    else if(op.section==='colls'){
+      if(lastSynced.colls[op.collKey] && lastSynced.colls[op.collKey][op.key]!==undefined) newLast.colls[op.collKey][op.key] = lastSynced.colls[op.collKey][op.key];
+      else delete newLast.colls[op.collKey][op.key];
+    } else if(op.section==='secrets'){
+      if(lastSynced.secrets[op.key]!==undefined) newLast.secrets[op.key] = lastSynced.secrets[op.key];
+      else delete newLast.secrets[op.key];
+    } else {
+      if(lastSynced[op.section] && lastSynced[op.section][op.key]!==undefined) newLast[op.section][op.key] = lastSynced[op.section][op.key];
+      else delete newLast[op.section][op.key];
+    }
+  });
+  lastSynced = newLast;
+  if(allowed.length){
+    if(isOwner()){
+      FB.settingsNeedsWrite = false;
+      if(allowed.some(function(op){ return (op.c==='settings' && op.id==='private') || op.c==='branchSecrets'; })) FB.migrationDone = true;
+    }
+    writeChain = writeChain.then(function(){ return runOps(allowed); }).catch(function(e){ if(window.console) console.warn('محفوظ کرنے میں مسئلہ:', e); });
   }
   saveSnapshot('daily');
 }
@@ -943,7 +1214,18 @@ function runOps(ops){
       p = p.then(function(){
         var b = FB.db.batch();
         chunk.forEach(function(op){ var ref = FB.db.collection(op.c).doc(op.id); if(op.del) b.delete(ref); else b.set(ref, op.data); });
-        return b.commit();
+        return b.commit().catch(function(e){
+          /* ایک دستاویز رک جائے تو باقی الگ الگ لکھنے کی کوشش — پورا کام نہ رکے */
+          if(window.console) console.warn('اجتماعی لکھائی رکی، الگ الگ کوشش:', e);
+          var q = Promise.resolve();
+          chunk.forEach(function(op){
+            q = q.then(function(){
+              var ref = FB.db.collection(op.c).doc(op.id);
+              return (op.del ? ref.delete() : ref.set(op.data)).catch(function(e2){ if(window.console) console.warn('دستاویز محفوظ نہ ہوئی:', op.c, op.id, e2); });
+            });
+          });
+          return q;
+        });
       });
     })(ops.slice(i, i + 400));
   }
@@ -952,7 +1234,7 @@ function runOps(ops){
 /* محفوظ نقلیں (اسنیپ شاٹ) — کلاؤڈ میں، آخری 7 */
 function loadSnapshots(){ return SNAP_CACHE.slice(); }
 function saveSnapshot(reason){
-  if(!FB.db || !FB.bootDone || !S.setupDone) return;
+  if(!FB.db || !FB.bootDone || !S.setupDone || !isOwner()) return;
   try{
     var t = todayStr();
     if(reason === 'daily' && SNAP_CACHE.some(function(x){ return x.date === t; })) return;
@@ -969,10 +1251,16 @@ function migrate(st){
   if(!Array.isArray(st.expenses)) st.expenses = [];
   if(!Array.isArray(st.expenseCats) || !st.expenseCats.length) st.expenseCats = DEFAULT_EXP_CATS.slice();
   delete st.hisabSync; delete st.deviceMode;
+  if(!Array.isArray(st.plans)) st.plans = [];
+  if(!Array.isArray(st.kitchens) || !st.kitchens.length) st.kitchens = defaultKitchens();
+  if(!Array.isArray(st.itemCats) || !st.itemCats.length) st.itemCats = defaultCats();
+  if(!Array.isArray(st.units) || !st.units.length) st.units = defaultUnits();
+  if(!Array.isArray(st.customCharts)) st.customCharts = [];
+  if(!st.settings.calc) st.settings.calc = defaultCalc();
   if(st.setupDone===undefined) st.setupDone = true;
   st.branches.forEach(function(b,i){
     if(b.code){ b.codeHash = sha256hex(String(b.code)); delete b.code; }
-    if(!b.codeHash) b.codeHash = sha256hex(String(10000 + ((i+3)*7919)%89999));
+    if(!b.codeHash && !(st.settings && st.settings.lockEnforced)) b.codeHash = sha256hex(String(10000 + ((i+3)*7919)%89999));
     if(b.phone===undefined) b.phone=''; if(b.ownerName===undefined) b.ownerName='';
   });
   return st;
@@ -992,7 +1280,7 @@ function orderQty(o){ return Object.values(o.items||{}).reduce(function(a,b){ret
 function orderValue(o){ return Object.keys(o.items||{}).reduce(function(a,k){ return a + rateOf(k,o)*(+o.items[k]||0); },0); }
 function ordersOn(date, types){ return S.orders.filter(function(o){ return o.date===date && (!types || types.indexOf(o.type)>=0); }); }
 function totalsByItem(date){ var t={}; ordersOn(date).forEach(function(o){ Object.keys(o.items).forEach(function(k){ t[k]=(t[k]||0)+(+o.items[k]||0); }); }); return t; }
-function totalsByKitchen(date){ var out={}; KITCHENS.forEach(function(k){ out[k]={}; }); ordersOn(date).forEach(function(o){ Object.keys(o.items).forEach(function(k){ var it=itemById(k); if(it){ out[it.kitchen][k]=(out[it.kitchen][k]||0)+(+o.items[k]||0); } }); }); return out; }
+function totalsByKitchen(date){ var out={}; kitchenIds(true).forEach(function(k){ out[k]={}; }); ordersOn(date).forEach(function(o){ Object.keys(o.items).forEach(function(k){ var it=itemById(k); if(it){ if(!out[it.kitchen]) out[it.kitchen]={}; out[it.kitchen][k]=(out[it.kitchen][k]||0)+(+o.items[k]||0); } }); }); return out; }
 function branchBreakdown(date, itemId){ var rows=[]; ordersOn(date).forEach(function(o){ var q=+((o.items||{})[itemId]||0); if(q>0) rows.push({branch:branchById(o.branchId), qty:q}); }); return rows; }
 function avgDailyDemand(itemId, days){ days=days||7; var sum=0; for(var i=1;i<=days;i++){ var t=totalsByItem(addDays(todayStr(),-i)); sum += (t[itemId]||0); } return sum/days; }
 function dispatchValue(d){ return Object.keys(d.items).reduce(function(a,k){ return a + rateOf(k,d)*(+d.items[k]||0); },0); }
@@ -1012,30 +1300,82 @@ function branchLedger(branchId){
   entries.sort(function(a,b){ return a.date<b.date?-1 : a.date>b.date?1 : (a.ts||0)-(b.ts||0); });
   return {billed:billed, paid:paid, balance:billed-paid, entries:entries};
 }
+/* ---------- بچا ہوا مال: حالت، حد، پرانا اسٹاک ---------- */
+function defaultLowThreshold(it, entry){
+  if(it && +it.lowThreshold>0) return +it.lowThreshold;
+  if(entry && +entry.sale>0) return Math.round((+entry.sale)*10)/10;
+  var byUnit={kg:2,pcs:10,dozen:2,tray:2,pack:5};
+  return byUnit[it?it.unit:'']!=null?byUnit[it.unit]:5;
+}
+function stockEntry(branchId,itemId){ var st=S.stock[branchId]||{}; return st[itemId]||null; }
+function stockStatus(branchId,itemId){
+  var it=itemById(itemId); var e=stockEntry(branchId,itemId);
+  var threshold=defaultLowThreshold(it,e);
+  var staleHours=+calcCfg().staleHours||24;
+  var updatedAt=e&&e.updatedAt?+e.updatedAt:0;
+  var stale=!updatedAt || (Date.now()-updatedAt)>staleHours*3600000;
+  if(!e) return {state:'unknown',label:'ابھی نہیں لکھا',qty:0,sale:0,threshold:threshold,stale:true,updatedAt:0,entry:null};
+  var qty=+e.qty||0;
+  var state=qty<=0?'finished':(qty<=threshold?'low':'ok');
+  var label=state==='finished'?'ختم ہو گیا':(state==='low'?'ختم ہونے والا ہے':'موجود ہے');
+  return {state:state,label:label,qty:qty,sale:+e.sale||0,threshold:threshold,stale:stale,updatedAt:updatedAt,entry:e};
+}
+function stockChip(st){
+  var chip=st.state==='finished'?'<span class="chip chip-bad">🔴 ختم ہو گیا</span>':st.state==='low'?'<span class="chip chip-pending">🟠 ختم ہونے والا ہے</span>':st.state==='unknown'?'<span class="chip chip-grey">⚪ ابھی نہیں لکھا</span>':'<span class="chip chip-done">🟢 موجود ہے</span>';
+  if(st.stale) chip+=' <span class="chip chip-grey">⏰ پرانا اسٹاک</span>';
+  return chip;
+}
+function fmtAgo(ts){
+  if(!ts) return 'وقت نہیں لکھا';
+  var mins=Math.max(0,Math.round((Date.now()-ts)/60000));
+  if(mins<2) return 'ابھی ابھی';
+  if(mins<60) return mins+' منٹ پہلے';
+  var hrs=Math.round(mins/60*10)/10;
+  if(hrs<24) return qtyFmt(hrs)+' گھنٹے پہلے';
+  return Math.round(hrs/24*10)/10+' دن پہلے';
+}
 function lowStockAlerts(){
   var out=[];
-  S.branches.forEach(function(b){
-    if(!isOwner() && b.id!==myBranchId()) return;
-    var st = S.stock[b.id]||{};
-    Object.keys(st).forEach(function(k){
-      var e = st[k]; if(e && e.sale>0 && e.qty <= e.sale*2){ var it=itemById(k); if(it) out.push({branch:b, item:it, qty:e.qty, sale:e.sale, days: Math.round((e.qty/e.sale)*10)/10}); }
+  var branches=isOwner()?activeBranches():activeBranches().filter(function(b){return b.id===myBranchId();});
+  branches.forEach(function(b){
+    S.items.forEach(function(it){
+      if(it.archived) return;
+      var st=stockStatus(b.id,it.id);
+      if(st.state==='finished'||st.state==='low'||(st.stale&&st.state!=='unknown')){
+        out.push({branch:b,item:it,qty:st.qty,sale:st.sale,threshold:st.threshold,state:st.state,stale:st.stale,updatedAt:st.updatedAt,
+          days:st.sale>0?Math.round((st.qty/st.sale)*10)/10:null,
+          rank:st.state==='finished'?0:st.state==='low'?1:2});
+      }
     });
   });
+  out.sort(function(a,b){ return a.rank-b.rank || a.qty-b.qty || (a.updatedAt||0)-(b.updatedAt||0); });
   return out;
+}
+function stockCounts(){
+  var c={finished:0,low:0,stale:0,unknown:0,ok:0};
+  var branches=isOwner()?activeBranches():activeBranches().filter(function(b){return b.id===myBranchId();});
+  branches.forEach(function(b){ S.items.forEach(function(it){ if(it.archived) return; var st=stockStatus(b.id,it.id); c[st.state]++; if(st.stale&&st.state!=='unknown') c.stale++; }); });
+  return c;
 }
 function notOrderedToday(){
   var t = todayStr(); var done = {};
   ordersOn(t,['daily']).forEach(function(o){ done[o.branchId]=true; });
-  return S.branches.filter(function(b){ return !done[b.id]; });
+  return activeBranches().filter(function(b){ return !done[b.id]; });
 }
 function fineAlreadyFor(branchId, date, type){ return S.fines.some(function(f){ return f.branchId===branchId && f.date===date && f.type===type && f.status==='pending'; }); }
 function computedAlerts(){
   var alerts=[]; var t=todayStr();
   if(isOwner()){
+    var pendSess = SESSIONS.filter(function(s){ return s.status==='pending'; }).length;
+    if(pendSess>0) alerts.push({level:'red', title:'🔐 فون کی منظوری باقی ہے', body:pendSess+' فون اندر آنے کی منظوری مانگ رہے ہیں۔ ترتیبات میں ”بندش اور منظور شدہ فون“ میں جا کر دیکھیں اور منظور یا رد کریں۔', kind:'session'});
     notOrderedToday().forEach(function(b){ alerts.push({level:'red', title:'آرڈر نہیں آیا — '+b.name, body:'اس بیکری نے آج کا آرڈر ابھی تک نہیں دیا۔ آخری وقت: '+S.settings.cutoff+'۔ آرڈر نہ دینے کا جرمانہ '+rs(S.settings.fineMissed)+' ہے۔', kind:'notordered'}); });
     S.branches.forEach(function(b){ var L=branchLedger(b.id); if(L.balance > (b.creditLimit||50000)){ alerts.push({level:'red', title:'زائد مدت — '+b.name, body:'بقایا '+rs(L.balance)+' ادھار کی حد '+rs(b.creditLimit||50000)+' سے اوپر ہے۔', kind:'overdue'}); } });
   }
-  lowStockAlerts().slice(0,8).forEach(function(a){ alerts.push({level:'amber', title:'اسٹاک ختم ہونے والا — '+a.branch.name, body:(a.item.ur||a.item.name)+': صرف '+qtyFmt(a.qty)+' '+a.item.unit+' بچا ہے (روز فروخت ~'+qtyFmt(a.sale)+')۔ تقریباً '+a.days+' دن چلے گا۔', kind:'stock'}); });
+  var lowAll=lowStockAlerts();
+  lowAll.filter(function(a){return a.state==='finished';}).slice(0,6).forEach(function(a){ alerts.push({level:'red', title:'🔴 مال ختم ہو گیا — '+a.branch.name, body:(a.item.ur||a.item.name)+' ختم ہو گیا ہے ('+kitchenUr(a.item.kitchen)+' کچن)۔ اگلی بنائی میں پہلے رکھیں۔ آخری تازہ کاری: '+fmtAgo(a.updatedAt)+'۔', kind:'stock'}); });
+  lowAll.filter(function(a){return a.state==='low';}).slice(0,6).forEach(function(a){ alerts.push({level:'amber', title:'🟠 ختم ہونے والا — '+a.branch.name, body:(a.item.ur||a.item.name)+': صرف '+qtyFmt(a.qty)+' '+a.item.unit+' بچا ہے، کم کی حد '+qtyFmt(a.threshold)+' ہے'+(a.days!=null?'، تقریباً '+a.days+' دن چلے گا':'')+'۔', kind:'stock'}); });
+  var staleBranches={}; lowAll.forEach(function(a){ if(a.stale) staleBranches[a.branch.id]=a.branch.name; });
+  Object.keys(staleBranches).slice(0,4).forEach(function(bid){ alerts.push({level:'amber', title:'⏰ پرانا اسٹاک — '+staleBranches[bid], body:'اس بیکری کا بچا ہوا مال آج تازہ نہیں کیا گیا — پرانے عدد پر بھروسا نہ کریں، بیکری سے تازہ لکھوائیں۔', kind:'stale'}); });
   S.orders.filter(function(o){ return o.type==='advance' && o.date===addDays(t,1) && (isOwner() || o.branchId===myBranchId()); }).forEach(function(o){ var b=branchById(o.branchId); alerts.push({level:'amber', title:'کل کا ایڈوانس آرڈر — '+(b?b.name:''), body:'کل ('+fmtDate(o.date)+') کے لیے '+orderQty(o)+' مقدار کا ایڈوانس آرڈر ہے۔ کچن کو پہلے سے منصوبہ بنانا ہے۔', kind:'advance'}); });
   if(!isOwner()){
     pendingFines(myBranchId()).forEach(function(f){ alerts.push({level:'red', title:fineLabel(f), body:fmtDate(f.date)+' — '+rs(f.amount)+' آپ کے حساب میں شامل ہے۔', kind:'fine'}); });
@@ -1077,6 +1417,10 @@ function enrichItems(){
     if(m){ if(!it.ur) it.ur = m.ur; if(!it.aliases) it.aliases = m.al.slice(); }
     if(it.available===undefined) it.available = true;
     if(!it.aliases) it.aliases = [];
+    if(it.lowThreshold===undefined) it.lowThreshold = 0;
+    if(it.batchSize===undefined) it.batchSize = 0;
+    if(it.archived===undefined) it.archived = false;
+    if(!it.category){ var cm={'Mithaas (Sweets)':'cat-sweets','Oven Bakery':'cat-bakery','Namkeen':'cat-namkeen','Cake & Pastry':'cat-cake'}; it.category = cm[it.kitchen]||''; }
   });
 }
 function normRoman(s){
@@ -1164,6 +1508,19 @@ function confirmYes(){ closeModal(); if(confirmCb){ var cb=confirmCb; confirmCb=
 function savedModal(title, body, nextView){
   openModal('<div style="text-align:center;padding:.5rem 0"><div style="font-size:3rem;line-height:1.3">✅</div><h3 style="font-size:1.45rem;margin-top:.3rem">'+esc(title)+'</h3><p>'+body+'</p><div class="flex mt" style="justify-content:center"><button class="btn btn-primary" style="min-width:170px" onclick="closeModal();'+(nextView? "go('"+nextView+"')":"")+'">ٹھیک ہے ✓</button></div></div>');
 }
+function helpBox(title, body, open){
+  return '<div class="help-box"><details'+(open?' open':'')+'><summary>یہ کیا ہے؟ — '+esc(title)+'</summary><div class="help-body">'+body+'</div></details></div>';
+}
+var undoState=null, undoTimer=null;
+function offerUndo(label, restoreFn){
+  undoState={label:label, restore:restoreFn};
+  var bar=$('undoBar'); if(!bar) return;
+  $('undoText').textContent=label;
+  bar.classList.add('show');
+  clearTimeout(undoTimer); undoTimer=setTimeout(hideUndo, 20000);
+}
+function hideUndo(){ undoState=null; var bar=$('undoBar'); if(bar) bar.classList.remove('show'); }
+function doUndo(){ if(undoState&&undoState.restore){ var fn=undoState.restore; hideUndo(); fn(); toast('واپس آ گیا ✓'); } }
 function copyText(txt){
   function done(){ toast('کاپی ہو گیا ✓'); }
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done, function(){ fallback(); }); } else fallback();
@@ -1186,15 +1543,17 @@ function openWA(phone, text){ window.open(waLink(phone, text), '_blank'); }
 /* ================= لاگ اِن / سیشن / نیویگیشن ================= */
 var session = null;
 var currentView = '';
-var VIEW_TITLES = {dashboard:'آج کا خلاصہ', order:'آرڈر دیں', kitchen:'کچن — بنائی', dispatch:'روانگی / چالان', demand:'کل کی مانگ', ledger:'حساب کتاب', myaccount:'میرا حساب', stock:'اسٹاک و ضائع مال', reports:'رپورٹیں', expenses:'خرچہ', profile:'میری معلومات', settings:'ترتیبات', more:'مزید'};
+var VIEW_TITLES = {dashboard:'آج کا خلاصہ', order:'آرڈر دیں', kitchen:'کچن — بنائی', plan:'اگلا کیا بنائیں', dispatch:'روانگی / چالان', demand:'کل کی مانگ', ledger:'حساب کتاب', myaccount:'میرا حساب', stock:'بچا ہوا مال', charts:'اپنا چارٹ بنائیں', reports:'رپورٹیں', expenses:'خرچہ', profile:'میری معلومات', settings:'ترتیبات', more:'مزید'};
 var OWNER_NAV = [
   {v:'dashboard', label:'آج کا خلاصہ', icon:'🏠'},
   {v:'order', label:'آرڈر دیں', icon:'🧾'},
   {v:'kitchen', label:'کچن', icon:'👨‍🍳'},
+  {v:'plan', label:'اگلا کیا بنائیں', icon:'🧮'},
+  {v:'stock', label:'بچا ہوا مال', icon:'📦'},
   {v:'dispatch', label:'روانگی / چالان', icon:'🚚'},
   {v:'demand', label:'کل کی مانگ', icon:'📈'},
   {v:'ledger', label:'حساب کتاب', icon:'📒'},
-  {v:'stock', label:'اسٹاک و ضائع مال', icon:'📦'},
+  {v:'charts', label:'اپنا چارٹ', icon:'📉'},
   {v:'reports', label:'رپورٹیں', icon:'📊'},
   {v:'expenses', label:'خرچہ', icon:'💸'},
   {v:'settings', label:'ترتیبات', icon:'⚙️'}
@@ -1202,15 +1561,23 @@ var OWNER_NAV = [
 var BAKERY_NAV = [
   {v:'order', label:'آرڈر دیں', icon:'🧾'},
   {v:'myaccount', label:'میرا حساب', icon:'📒'},
-  {v:'stock', label:'میرا اسٹاک', icon:'📦'},
+  {v:'stock', label:'بچا ہوا مال', icon:'📦'},
   {v:'reports', label:'میری رپورٹ', icon:'📊'},
   {v:'profile', label:'میری معلومات', icon:'🏪'}
 ];
 function navFor(){ return isOwner() ? OWNER_NAV : BAKERY_NAV; }
+function navBadge(v){
+  try{
+    if(v==='stock'){ var c=stockCounts(); var n=c.finished+c.low; return n>0?n:0; }
+    if(v==='settings' && isOwner()){ return SESSIONS.filter(function(x){return x.status==='pending';}).length; }
+    if(v==='plan' && isOwner()){ return stockCounts().finished; }
+  }catch(e){}
+  return 0;
+}
 function buildNav(){
   var nav = navFor();
-  $('sideNav').innerHTML = nav.map(function(n){ return '<button class="nav-btn" data-view="'+n.v+'" onclick="go(\''+n.v+'\')"><span style="font-size:1.05rem">'+n.icon+'</span>'+esc(n.label)+'</button>'; }).join('');
-  var bottom = isOwner() ? nav.slice(0,4).concat([{v:'more', label:'مزید', icon:'☰'}]) : nav.slice();
+  $('sideNav').innerHTML = nav.map(function(n){ var b=navBadge(n.v); return '<button class="nav-btn" data-view="'+n.v+'" onclick="go(\''+n.v+'\')"><span style="font-size:1.05rem">'+n.icon+'</span>'+esc(n.label)+(b?'<span class="nav-badge">'+b+'</span>':'')+'</button>'; }).join('');
+  var bottom = isOwner() ? [nav[0],nav[1],nav[3],nav[4],{v:'more', label:'مزید', icon:'☰'}] : nav.slice();
   $('bottomBar').innerHTML = bottom.map(function(n){ return '<button data-view="'+n.v+'" onclick="go(\''+n.v+'\')"><span style="font-size:1.15rem;line-height:1.4">'+n.icon+'</span>'+esc(n.label)+'</button>'; }).join('');
   var b = isOwner() ? null : branchById(myBranchId());
   $('sideBrandName').textContent = S.settings.factoryName || DEFAULT_FACTORY;
@@ -1230,6 +1597,8 @@ function go(view){
   if(view==='dashboard') renderDashboard();
   else if(view==='order') renderOrderScreen();
   else if(view==='kitchen') renderKitchen();
+  else if(view==='plan') renderPlan();
+  else if(view==='charts') renderCharts();
   else if(view==='dispatch') renderDispatch();
   else if(view==='demand') renderDemand();
   else if(view==='ledger') renderLedger();
@@ -1249,18 +1618,26 @@ function renderMore(){
 function lockApp(){
   session = null;
   if(typeof teardownRoleListeners === 'function') teardownRoleListeners();
+  if(FB.ownUnsub){ try{ FB.ownUnsub(); }catch(e){} FB.ownUnsub = null; }
+  stopWaitListener();
   S.orders = []; S.dispatches = []; S.payments = []; S.fines = []; S.expenses = []; S.wastage = [];
   S.stock = {}; S.standing = {}; S.prod = {}; S.items = [];
-  SNAP_CACHE = [];
-  lastSynced = buildSyncedRep();
+  SNAP_CACHE = []; SESSIONS = []; AUDIT_LOG = [];
+  if(lockEnforced()){
+    /* بندش نافذ ہو تو لاک اسکرین پر صرف نام رہیں — کوڈ کے نشان اور تفصیل یادداشت سے بھی نکل جائیں */
+    S.settings.ownerCodeHash = '';
+    S.branches = (S.branchList && S.branchList.length ? S.branchList : S.branches).map(function(b){ return {id:b.id, name:b.name, _stub:true}; });
+  }
+  resetBaseline();
   $('appShell').style.display = 'none';
   $('wizGate').classList.remove('open');
+  $('waitGate').classList.remove('open');
   showLock();
 }
 function showLock(){
   var sel = $('lockWho');
   var opts = '<option value="owner">👤 مالک (فیکٹری)</option>';
-  S.branches.forEach(function(b){ opts += '<option value="'+b.id+'">🏪 '+esc(b.name)+'</option>'; });
+  S.branches.filter(function(b){return b.active!==false;}).forEach(function(b){ opts += '<option value="'+b.id+'">🏪 '+esc(b.name)+'</option>'; });
   sel.innerHTML = opts;
   $('lockCode').value = '';
   $('lockErr').style.display = 'none';
@@ -1273,35 +1650,387 @@ function showLock(){
   } else if(hint){ hint.style.display = 'none'; }
   $('lockGate').classList.add('open');
 }
+function isWeakCode(c){
+  c = String(c||'');
+  return /^(\d)\1{4}$/.test(c) || ['12345','54321','01234','43210','12340'].indexOf(c)>=0;
+}
+function weakCodeMsg(){ return 'یہ کوڈ بہت آسان ہے — کوئی اور کوڈ رکھیں (11111 یا 12345 جیسا کوڈ نہ رکھیں، ایسا کوڈ کوئی بھی اندازے سے لگا سکتا ہے)۔'; }
+function deviceLabel(){
+  var ua = (navigator.userAgent||'');
+  var dev = /iPhone|iPad/i.test(ua) ? 'آئی فون' : /Android/i.test(ua) ? 'اینڈرائیڈ فون' : /Windows/i.test(ua) ? 'کمپیوٹر (ونڈوز)' : /Macintosh/i.test(ua) ? 'کمپیوٹر (میک)' : 'فون / کمپیوٹر';
+  var br = /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome' : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//i.test(ua) ? 'Safari' : '';
+  return dev + (br ? ' — ' + br : '') + (FB.uid ? ' (…' + String(FB.uid).slice(-4) + ')' : '');
+}
+function fmtDateTime(ts){
+  if(!ts) return '—';
+  var d = new Date(ts);
+  var hh = d.getHours(), mm = ('0'+d.getMinutes()).slice(-2);
+  var ap = hh>=12 ? 'شام' : 'صبح'; var h12 = hh%12; if(h12===0) h12 = 12;
+  return fmtDate(todayStr(d)) + ' — ' + h12 + ':' + mm + ' ' + ap;
+}
+function writeAudit(action, target){
+  if(!FB.db || !FB.uid) return;
+  target = target || {};
+  var actorRole = session ? (isOwner() ? 'owner' : 'bakery') : (target.actorRole || '');
+  var entry = {
+    ts: Date.now(), action: action,
+    actorUid: FB.uid, actorRole: actorRole,
+    actorBranchId: session && !isOwner() ? myBranchId() : (target.actorBranchId || null),
+    targetUid: target.targetUid || FB.uid,
+    branchId: target.branchId || null,
+    branchName: target.branchName || '',
+    detail: target.detail || ''
+  };
+  FB.db.collection('audit').add(entry).catch(function(e){ if(window.console) console.warn('ریکارڈ لکھا نہ گیا:', e); });
+}
+function sessionIdentityMatches(doc, who){
+  if(!doc) return false;
+  if(who==='owner') return doc.role==='owner';
+  return doc.role==='bakery' && doc.branchId===who;
+}
+function sessionDocFor(who, code, existing, status){
+  var b = who==='owner' ? null : branchById(who);
+  var same = sessionIdentityMatches(existing, who);
+  return {
+    uid: FB.uid,
+    role: who==='owner' ? 'owner' : 'bakery',
+    branchId: who==='owner' ? null : who,
+    branchName: who==='owner' ? 'مالک (فیکٹری)' : (b ? b.name : who),
+    codeEntered: code || '',
+    status: status,
+    deviceLabel: deviceLabel(),
+    createdAt: (same && existing.createdAt) ? existing.createdAt : Date.now(),
+    decidedAt: status==='pending' ? null : (existing && existing.decidedAt) || null,
+    decidedBy: (existing && existing.decidedBy) || '',
+    lastLoginAt: Date.now(),
+    updatedAt: Date.now()
+  };
+}
+/* اپنے فون کی درخواست لکھنا/تازہ کرنا — منظور شدہ فون منظور ہی رہتا ہے */
+function ensureSessionDoc(who, code, existing){
+  if(!FB.db || !FB.uid) return Promise.resolve(null);
+  var ref = FB.db.collection('sessions').doc(FB.uid);
+  if(existing && existing.status==='approved' && sessionIdentityMatches(existing, who)){
+    var upd = sessionDocFor(who, '', existing, 'approved');
+    upd.codeEntered = '';
+    return ref.set(upd).catch(function(){});
+  }
+  var isNewRequest = !existing || existing.status!=='pending' || !sessionIdentityMatches(existing, who);
+  return ref.set(sessionDocFor(who, code, existing, 'pending')).then(function(){
+    if(isNewRequest){
+      var b = who==='owner' ? null : branchById(who);
+      writeAudit('session_requested', {actorRole: who==='owner'?'owner':'bakery', actorBranchId: who==='owner'?null:who, branchId: who==='owner'?null:who, branchName: who==='owner'?'مالک (فیکٹری)':(b?b.name:who), detail:'فون نے اندر آنے کی منظوری مانگی'});
+    }
+  }).catch(function(e){ if(window.console) console.warn('درخواست لکھی نہ گئی:', e); });
+}
+function stopWaitListener(){
+  if(FB.waitUnsub){ try{ FB.waitUnsub(); }catch(e){} FB.waitUnsub = null; }
+}
+function showWait(who, state){
+  pendingLoginWho = who;
+  $('lockGate').classList.remove('open');
+  $('wizGate').classList.remove('open');
+  var b = who==='owner' ? null : branchById(who);
+  var whoName = who==='owner' ? 'مالک (فیکٹری)' : (b ? b.name : '');
+  if(state==='rejected'){
+    $('waitIcon').textContent = '⛔';
+    $('waitTitle').textContent = 'منظوری نہیں ملی';
+    $('waitBody').innerHTML = 'مالک نے اس فون کو <b>' + esc(whoName) + '</b> کے طور پر اندر آنے کی منظوری نہیں دی۔<br/>اگر یہ غلطی سے ہوا ہے تو مالک سے بات کریں، پھر دوبارہ کوشش کریں — نئی درخواست خود چلی جائے گی۔';
+    $('waitRetryBtn').style.display = '';
+  } else if(state==='removed'){
+    $('waitIcon').textContent = '⏳';
+    $('waitTitle').textContent = 'درخواست نہیں ملی';
+    $('waitBody').innerHTML = 'اس فون کی درخواست ریکارڈ میں نہیں ملی۔ دوبارہ کوشش کریں — نئی درخواست مالک کے پاس خود چلی جائے گی۔';
+    $('waitRetryBtn').style.display = '';
+  } else {
+    $('waitIcon').textContent = '⏳';
+    $('waitTitle').textContent = 'مالک کی منظوری کا انتظار ہے';
+    var extra = who==='owner'
+      ? '<br/><br/>اگر یہ مالک کا <b>پہلا فون</b> ہے تو اس کی منظوری ایک بار فائر بیس کنسول سے ہوگی — اس کے بعد مالک کے باقی فون ایپ کے اندر سے ہی منظور ہو جائیں گے۔ مدد چاہیے ہو تو رابطہ کریں، یہ اسکرین خود کھل جائے گی جیسے ہی منظوری ملے گی۔'
+      : '<br/><br/>مالک کو اپنی ایپ میں یہ درخواست نظر آ رہی ہے۔ وہ کوڈ دیکھ کر منظور کرے گا تو آپ صرف اپنا حساب دیکھ سکیں گے۔';
+    $('waitBody').innerHTML = 'آپ کی درخواست <b>' + esc(whoName) + '</b> کے طور پر مالک کے پاس پہنچ گئی ہے۔' + extra;
+    $('waitRetryBtn').style.display = 'none';
+  }
+  $('waitGate').classList.add('open');
+}
+function waitRetry(){ stopWaitListener(); $('waitGate').classList.remove('open'); showLock(); var sel=$('lockWho'); if(sel && (pendingLoginWho==='owner' || branchById(pendingLoginWho))) sel.value = pendingLoginWho; }
+function waitBack(){ waitRetry(); }
+function listenWait(who){
+  stopWaitListener();
+  if(!FB.db || !FB.uid) return;
+  FB.waitUnsub = FB.db.collection('sessions').doc(FB.uid).onSnapshot(function(doc){
+    if(!doc.exists){ showWait(who, 'removed'); return; }
+    var d = doc.data() || {};
+    if(d.status==='approved' && sessionIdentityMatches(d, who)){
+      stopWaitListener();
+      $('waitGate').classList.remove('open');
+      ensureSessionDoc(who, '', d);
+      session = {role: who};
+      var b = who==='owner' ? null : branchById(who);
+      writeAudit('login', {actorRole: who==='owner'?'owner':'bakery', actorBranchId: who==='owner'?null:who, branchId: who==='owner'?null:who, branchName: who==='owner'?'مالک (فیکٹری)':(b?b.name:who), detail:'منظوری کے بعد اندر آیا'});
+      enterApp();
+    } else if(d.status==='rejected'){
+      showWait(who, 'rejected');
+    } else {
+      showWait(who, 'pending');
+    }
+  }, function(e){ if(window.console) console.warn(e); });
+}
+function registerLoginFail(fail){
+  loginFails++;
+  if(loginFails>=5){
+    loginFails = 0;
+    loginLockUntil = Date.now() + 60000;
+    fail('کوڈ بار بار غلط لکھا گیا ہے — حفاظت کے لیے ایک منٹ رک کر دوبارہ کوشش کریں۔');
+  } else {
+    fail('کوڈ غلط ہے — دوبارہ لکھیں۔');
+  }
+}
 function tryLogin(){
   var who = $('lockWho').value;
   var code = $('lockCode').value.trim();
   var err = $('lockErr');
-  function fail(msg){ err.textContent = msg; err.style.display = 'block'; }
+  var btn = $('lockBtn');
+  function fail(msg){ err.textContent = msg; err.style.display = 'block'; if(btn){ btn.disabled = false; btn.textContent = 'اندر جائیں ←'; } }
+  if(loginLockUntil > Date.now()){
+    fail('حفاظت کے لیے تھوڑا رک کر دوبارہ کوشش کریں — تقریباً ' + Math.ceil((loginLockUntil-Date.now())/1000) + ' سیکنڈ باقی ہیں۔');
+    return;
+  }
   if(!/^\d{5}$/.test(code)){ fail('کوڈ پورے 5 ہندسوں کا لکھیں۔'); return; }
+  if(!FB.db || !FB.uid){ fail('رابطہ ابھی نہیں ہوا — انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔'); return; }
+  err.style.display = 'none';
+  if(btn){ btn.disabled = true; btn.textContent = 'رابطہ ہو رہا ہے…'; }
+  FB.db.collection('sessions').doc(FB.uid).get().then(function(doc){
+    var existing = doc.exists ? (doc.data()||{}) : null;
+    FB.ownSession = existing;
+    if(lockEnforced()) loginEnforced(who, code, existing, fail);
+    else loginOpen(who, code, existing, fail);
+  }).catch(function(e){
+    if(window.console) console.warn(e);
+    fail('رابطے میں مسئلہ — انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔');
+  });
+}
+/* بندش ابھی نافذ نہیں: داخلہ آج کی طرح کوڈ سے، ساتھ فون کی درخواست بھی لکھی جاتی ہے
+   تاکہ مالک پہلے سے فون منظور کر لے اور بندش نافذ کرتے وقت کوئی نہ رکے۔ */
+function loginOpen(who, code, existing, fail){
   var hash = sha256hex(code);
   if(who==='owner'){
     if(!S.settings.ownerCodeHash){ fail('اس ایپ پر مالک کا کوڈ ابھی مقرر نہیں ہوا۔'); return; }
-    if(hash !== String(S.settings.ownerCodeHash)){ fail('کوڈ غلط ہے — دوبارہ لکھیں۔'); return; }
-    session = {role:'owner'};
+    if(hash !== String(S.settings.ownerCodeHash)){ registerLoginFail(fail); return; }
   } else {
     var b = branchById(who);
     if(!b){ fail('یہ بیکری نہیں ملی۔'); return; }
-    if(hash !== String(b.codeHash||'')){ fail('کوڈ غلط ہے — دوبارہ لکھیں۔'); return; }
-    session = {role:b.id};
+    if(hash !== String(b.codeHash||'')){ registerLoginFail(fail); return; }
   }
-  err.style.display = 'none';
+  loginFails = 0;
+  session = {role: who};
+  ensureSessionDoc(who, code, existing);
+  var bb = who==='owner' ? null : branchById(who);
+  writeAudit('login', {branchId: who==='owner'?null:who, branchName: who==='owner'?'مالک (فیکٹری)':(bb?bb.name:who), detail:'اندر آیا'});
+  var btn = $('lockBtn'); if(btn){ btn.disabled = false; btn.textContent = 'اندر جائیں ←'; }
   enterApp();
+}
+/* بندش نافذ: منظور شدہ فون کوڈ ملا کر اندر جاتا ہے؛ نیا فون مالک کی منظوری مانگتا ہے */
+function loginEnforced(who, code, existing, fail){
+  var btn = $('lockBtn');
+  function doneBtn(){ if(btn){ btn.disabled = false; btn.textContent = 'اندر جائیں ←'; } }
+  if(existing && existing.status==='approved' && sessionIdentityMatches(existing, who)){
+    var secretRef = who==='owner'
+      ? FB.db.collection('settings').doc('private')
+      : FB.db.collection('branchSecrets').doc(who);
+    secretRef.get().then(function(doc){
+      var stored = doc.exists ? String((doc.data()||{}).ownerCodeHash || (doc.data()||{}).codeHash || '') : '';
+      if(!stored){ doneBtn(); fail('کوڈ کا ریکارڈ نہیں ملا — مالک سے رابطہ کریں۔'); return; }
+      if(sha256hex(code) !== stored){ registerLoginFail(fail); return; }
+      loginFails = 0;
+      session = {role: who};
+      ensureSessionDoc(who, '', existing);
+      var b = who==='owner' ? null : branchById(who);
+      writeAudit('login', {branchId: who==='owner'?null:who, branchName: who==='owner'?'مالک (فیکٹری)':(b?b.name:who), detail:'اندر آیا'});
+      doneBtn();
+      enterApp();
+    }).catch(function(e){
+      if(window.console) console.warn(e);
+      fail('رابطے میں مسئلہ — انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔');
+    });
+    return;
+  }
+  function request(){
+    doneBtn();
+    ensureSessionDoc(who, code, existing).then(function(){
+      showWait(who, 'pending');
+      listenWait(who);
+    });
+  }
+  if(existing && existing.status==='approved' && !sessionIdentityMatches(existing, who)){
+    doneBtn();
+    askConfirm('فون کی پہچان بدلیں؟', 'یہ فون پہلے کسی اور نام سے منظور شدہ ہے۔ نئے نام سے درخواست بھیجنے پر پرانی منظوری ختم ہو جائے گی اور مالک کو دوبارہ منظور کرنا ہوگا۔', 'ہاں، نئی درخواست بھیجیں', request);
+    return;
+  }
+  request();
 }
 function enterApp(){
   if(typeof startRoleListeners === 'function') startRoleListeners();
+  startOwnSessionListener();
   $('lockGate').classList.remove('open');
   $('wizGate').classList.remove('open');
+  $('waitGate').classList.remove('open');
   $('appShell').style.display = '';
   buildNav();
   if(S.demo){ $('demoBanner').innerHTML = '<div class="alert alert-amber mb"><div>🧪 <b>یہ مثالی (ڈیمو) ڈیٹا ہے</b><div class="alert-sub">یہ صرف سیکھنے کے لیے ہے۔ اصل کام شروع کرنا ہو تو ترتیبات میں جا کر ”سارا ڈیٹا صاف کر کے نیا شروع کریں“ دبائیں۔</div></div></div>'; }
   else $('demoBanner').innerHTML = '';
   go(isOwner() ? 'dashboard' : 'order');
+}
+function enforceSessionCheck(){
+  if(!session || !lockEnforced() || !FB.ownSession) return;
+  if(FB.ownSession.status!=='approved' || !sessionIdentityMatches(FB.ownSession, session.role)){
+    toast('اس فون کی منظوری نہیں ہے — مالک سے منظوری لے کر دوبارہ اندر آئیں۔');
+    lockApp();
+  }
+}
+function startOwnSessionListener(){
+  if(FB.ownUnsub){ try{ FB.ownUnsub(); }catch(e){} FB.ownUnsub = null; }
+  if(!FB.db || !FB.uid) return;
+  FB.ownUnsub = FB.db.collection('sessions').doc(FB.uid).onSnapshot(function(doc){
+    FB.ownSession = doc.exists ? (doc.data()||{}) : null;
+    enforceSessionCheck();
+    if(session && isOwner() && currentView==='settings') renderSecurity();
+  }, function(e){ if(window.console) console.warn(e); });
+}
+
+/* ================= بندش کا مالک پینل (ترتیبات میں) ================= */
+var AUDIT_UR = {
+  session_requested:'فون نے منظوری مانگی', session_approved:'فون منظور کیا',
+  session_rejected:'فون کی درخواست رد کی', session_revoked:'فون کی منظوری ختم کی',
+  session_removed:'فون کا ریکارڈ حذف کیا', login:'اندر آیا'
+};
+function sessionCodeMatch(s){
+  if(!s.codeEntered) return null;
+  var stored = s.role==='owner' ? String(S.settings.ownerCodeHash||'') : String((branchById(s.branchId)||{}).codeHash||'');
+  if(!stored) return null;
+  return sha256hex(String(s.codeEntered)) === stored;
+}
+function sessionLabel(s){
+  return s.role==='owner' ? '👤 مالک (فیکٹری)' : '🏪 ' + (s.branchName || (branchById(s.branchId)||{}).name || s.branchId || 'بیکری');
+}
+function renderSecurity(){
+  var box = $('securityBody'); if(!box || !isOwner()) return;
+  var enforced = lockEnforced();
+  var pending = SESSIONS.filter(function(s){ return s.status==='pending'; });
+  var approved = SESSIONS.filter(function(s){ return s.status==='approved'; });
+  var rejected = SESSIONS.filter(function(s){ return s.status==='rejected'; });
+  var ownApproved = FB.ownSession && FB.ownSession.status==='approved' && FB.ownSession.role==='owner';
+  var anyOwnerApproved = approved.some(function(s){ return s.role==='owner'; });
+  var secretsReady = !!S.settings.ownerCodeHash && S.branches.every(function(b){ return !!b.codeHash; });
+  var listReady = S.branchList && S.branchList.length===S.branches.filter(function(b){return b.active!==false;}).length;
+  function tick(ok, txt){ return '<div class="or-sub" style="font-size:.95rem">' + (ok?'✅':'⬜') + ' ' + txt + '</div>'; }
+  var h = '';
+  h += '<div class="alert ' + (enforced?'alert-green':'alert-amber') + '" style="box-shadow:none"><div>' +
+    (enforced
+      ? '🔐 <b>بندش نافذ ہے</b><div class="alert-sub">صرف مالک کے منظور شدہ فون اندر آ سکتے ہیں، اور ہر بیکری کا فون سرور پر بھی صرف اپنا حساب دیکھ سکتا ہے۔ نیا فون آئے تو نیچے درخواست آئے گی — کوڈ دیکھ کر منظور یا رد کریں۔</div>'
+      : '🔓 <b>بندش ابھی نافذ نہیں</b><div class="alert-sub">ایپ آج کی طرح کوڈ سے چل رہی ہے۔ اس دوران ہر فون کی درخواست نیچے آتی رہے گی — اپنے اور بیکریوں کے فون پہلے سے منظور کر لیں۔ جب سب فون منظور ہو جائیں اور سرور کے اصول لگ جائیں، تب بندش نافذ کریں؛ پھر کوئی غیر منظور شدہ فون اندر نہیں آ سکے گا اور ہر بیکری سرور پر بھی صرف اپنا حساب دیکھ سکے گی۔</div>') +
+    '</div></div>';
+  h += '<div class="mt"><b>تیاری کی جانچ</b>' +
+    tick(secretsReady, 'کوڈ کے نشان خفیہ جگہ منتقل ہو گئے') +
+    tick(listReady, 'لاک اسکرین کے لیے صرف ناموں کی فہرست تیار ہے') +
+    tick(anyOwnerApproved, 'مالک کا کم از کم ایک فون منظور شدہ ہے') +
+    tick(approved.some(function(s){ return s.role==='bakery'; }), 'بیکری کا کم از کم ایک فون منظور شدہ ہے') +
+    tick(pending.length===0, 'کوئی درخواست باقی نہیں (' + pending.length + ' باقی)') +
+    '</div>';
+  h += '<div class="flex mt">' + (enforced
+    ? '<button class="btn btn-danger" onclick="toggleLockEnforced(false)">بندش ختم کریں (صرف ہنگامی صورت میں)</button>'
+    : '<button class="btn btn-primary" onclick="toggleLockEnforced(true)">🔐 بندش نافذ کریں</button>') + '</div>';
+  if(!enforced) h += '<p class="small mt">بندش نافذ کرنے سے پہلے سرور (فائر بیس) کے حفاظتی اصول لگانا ضروری ہیں — وہ اصول اور ترتیب الگ سے دی گئی ہے۔ اصول لگے بغیر بندش نافذ کرنے سے غیر منظور شدہ فون انتظار میں رہیں گے۔</p>';
+
+  h += '<h3 class="mt" style="font-size:1.02rem">⏳ منظوری کی درخواستیں (' + pending.length + ')</h3>';
+  h += pending.length ? pending.map(function(s){
+    var m = sessionCodeMatch(s);
+    var chip = m===null ? '<span class="chip chip-grey">کوڈ ملایا نہیں جا سکا</span>'
+      : m ? '<span class="chip chip-confirmed">کوڈ درست ملتا ہے ✓</span>'
+      : '<span class="chip chip-bad">کوڈ نہیں ملتا ✗ — منظور نہ کریں</span>';
+    return '<div class="order-row"><div style="flex:1;min-width:200px"><div class="or-main">' + esc(sessionLabel(s)) + (s.uid===FB.uid?' <span class="chip chip-grey">یہی فون ہے</span>':'') + '</div>' +
+      '<div class="or-sub">لکھا گیا کوڈ: <b class="num" style="font-size:1.05rem">' + esc(s.codeEntered||'—') + '</b> ' + chip + '</div>' +
+      '<div class="or-sub">' + esc(s.deviceLabel||'') + ' · ' + esc(fmtDateTime(s.createdAt)) + '</div></div>' +
+      '<div class="flex"><button class="btn btn-primary btn-sm" onclick="approveSession(\'' + esc(s.uid) + '\')">منظور کریں ✓</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="rejectSession(\'' + esc(s.uid) + '\')">رد کریں ✗</button></div></div>';
+  }).join('') : '<div class="empty">کوئی درخواست باقی نہیں۔</div>';
+
+  h += '<h3 class="mt" style="font-size:1.02rem">✅ منظور شدہ فون (' + approved.length + ')</h3>';
+  h += approved.length ? approved.map(function(s){
+    return '<div class="order-row"><div style="flex:1;min-width:200px"><div class="or-main">' + esc(sessionLabel(s)) + (s.uid===FB.uid?' <span class="chip chip-grey">یہی فون ہے</span>':'') + '</div>' +
+      '<div class="or-sub">' + esc(s.deviceLabel||'') + ' · منظوری: ' + esc(fmtDateTime(s.decidedAt)) + (s.lastLoginAt ? ' · آخری داخلہ: ' + esc(fmtDateTime(s.lastLoginAt)) : '') + '</div></div>' +
+      (s.uid===FB.uid ? '' : '<div class="flex"><button class="btn btn-danger btn-sm" onclick="revokeSession(\'' + esc(s.uid) + '\')">منظوری ختم کریں</button></div>') + '</div>';
+  }).join('') : '<div class="empty">ابھی کوئی فون منظور شدہ نہیں۔</div>';
+
+  if(rejected.length){
+    h += '<h3 class="mt" style="font-size:1.02rem">⛔ رد شدہ فون (' + rejected.length + ')</h3>' + rejected.map(function(s){
+      return '<div class="order-row"><div style="flex:1;min-width:200px"><div class="or-main">' + esc(sessionLabel(s)) + '</div>' +
+        '<div class="or-sub">' + esc(s.deviceLabel||'') + ' · ' + esc(fmtDateTime(s.decidedAt)) + '</div></div>' +
+        '<div class="flex"><button class="btn btn-sm" onclick="removeSession(\'' + esc(s.uid) + '\')">ریکارڈ حذف کریں</button></div></div>';
+    }).join('');
+  }
+
+  h += '<h3 class="mt" style="font-size:1.02rem">🗂 حالیہ ریکارڈ (کون کب آیا، کس کی منظوری ہوئی)</h3>';
+  h += AUDIT_LOG.length ? AUDIT_LOG.slice(0,20).map(function(a){
+    return '<div class="order-row"><div style="flex:1;min-width:200px"><div class="or-main" style="font-size:.98rem">' + esc(AUDIT_UR[a.action]||a.action) + (a.branchName ? ' — ' + esc(a.branchName) : '') + '</div>' +
+      '<div class="or-sub">' + esc(fmtDateTime(a.ts)) + (a.detail ? ' · ' + esc(a.detail) : '') + '</div></div></div>';
+  }).join('') : '<div class="empty">ابھی کوئی ریکارڈ نہیں۔</div>';
+  box.innerHTML = h;
+}
+function decideSession(uid, status, action, detail){
+  var s = SESSIONS.find(function(x){ return x.uid===uid; });
+  if(!FB.db) return;
+  FB.db.collection('sessions').doc(uid).update({
+    status: status, decidedAt: Date.now(), decidedBy: FB.uid, codeEntered: '', updatedAt: Date.now()
+  }).then(function(){
+    writeAudit(action, {targetUid: uid, branchId: s && s.role==='bakery' ? s.branchId : null, branchName: s ? (s.branchName||'') : '', detail: detail});
+    toast(detail + ' ✓');
+  }).catch(function(e){ if(window.console) console.warn(e); toast('کام نہ ہو سکا — انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔'); });
+}
+function approveSession(uid){ decideSession(uid, 'approved', 'session_approved', 'فون منظور کر دیا'); }
+function rejectSession(uid){
+  askConfirm('درخواست رد کریں؟', 'یہ فون اندر نہیں آ سکے گا۔ اگر بعد میں اجازت دینی ہو تو وہ دوبارہ درخواست بھیج سکتا ہے۔', 'پکا، رد کریں', function(){
+    decideSession(uid, 'rejected', 'session_rejected', 'فون کی درخواست رد کر دی');
+  });
+}
+function revokeSession(uid){
+  var s = SESSIONS.find(function(x){ return x.uid===uid; });
+  askConfirm('منظوری ختم کریں؟', (s?sessionLabel(s):'یہ فون') + ' کی منظوری ختم ہو جائے گی اور وہ فون فوراً باہر ہو جائے گا۔ دوبارہ آنے کے لیے مالک کی نئی منظوری چاہیے ہوگی۔', 'پکا، منظوری ختم کریں', function(){
+    decideSession(uid, 'rejected', 'session_revoked', 'فون کی منظوری ختم کر دی');
+  });
+}
+function removeSession(uid){
+  var s = SESSIONS.find(function(x){ return x.uid===uid; });
+  askConfirm('ریکارڈ حذف کریں؟', 'اس رد شدہ فون کا ریکارڈ حذف ہو جائے گا۔ وہ فون چاہے تو نئی درخواست بھیج سکتا ہے۔', 'پکا، حذف کریں', function(){
+    if(!FB.db) return;
+    FB.db.collection('sessions').doc(uid).delete().then(function(){
+      writeAudit('session_removed', {targetUid: uid, branchId: s && s.role==='bakery' ? s.branchId : null, branchName: s ? (s.branchName||'') : '', detail:'رد شدہ فون کا ریکارڈ حذف کیا'});
+      toast('ریکارڈ حذف ہو گیا ✓');
+    }).catch(function(){ toast('کام نہ ہو سکا — دوبارہ کوشش کریں۔'); });
+  });
+}
+function toggleLockEnforced(on){
+  if(on){
+    var ownApproved = FB.ownSession && FB.ownSession.status==='approved' && FB.ownSession.role==='owner';
+    if(!ownApproved){
+      toast('پہلے اوپر درخواستوں میں اپنے اس فون کو منظور کریں — ورنہ بندش نافذ ہوتے ہی آپ خود باہر رہ جائیں گے۔');
+      return;
+    }
+    askConfirm('بندش نافذ کریں؟', 'اس سے پہلے سرور (فائر بیس) کے حفاظتی اصول لگے ہونے چاہئیں۔ بندش نافذ ہوتے ہی صرف منظور شدہ فون اندر آئیں گے؛ باقی فون منظوری کے انتظار میں رہیں گے۔ ہر بیکری صرف اپنا حساب دیکھ سکے گی۔', 'ہاں، بندش نافذ کریں', function(){
+      S.settings.lockEnforced = true;
+      FB.scrubDone = false;
+      persist();
+      renderSecurity(); updateBell();
+      toast('🔐 بندش نافذ ہو گئی — اب صرف منظور شدہ فون اندر آئیں گے۔');
+    });
+  } else {
+    askConfirm('بندش ختم کریں؟', 'یہ صرف ہنگامی صورت میں کریں۔ اگر سرور کے حفاظتی اصول ابھی لگے ہیں تو پہلے وہ بھی پرانے اصولوں پر واپس کرنے ہوں گے، ورنہ داخلے میں مسئلہ آئے گا۔', 'ہاں، بندش ختم کریں', function(){
+      S.settings.lockEnforced = false;
+      persist();
+      renderSecurity(); updateBell();
+      toast('بندش ختم ہو گئی — ایپ پھر کوڈ سے چلے گی۔');
+    });
+  }
 }
 
 /* ---------- پہلی بار سیٹ اپ (وزرڈ) ---------- */
@@ -1358,12 +2087,14 @@ function wizNext(){
     wiz.factoryName = v; wiz.step = 2;
   } else if(wiz.step===2){
     var c = $('wizOwnerCode').value.trim(); if(!/^\d{5}$/.test(c)){ renderWiz('مالک کا کوڈ پورے 5 ہندسوں کا ہونا چاہیے۔'); return; }
+    if(isWeakCode(c)){ renderWiz(weakCodeMsg()); return; }
     wiz.ownerCode = c; wiz.step = 3;
   } else if(wiz.step===3){
     var n = $('wizBName').value.trim(), cd = $('wizBCode').value.trim();
     if(!n){ renderWiz('بیکری کا نام لکھیں۔'); return; }
     if(!/^\d{5}$/.test(cd)){ renderWiz('بیکری کا کوڈ پورے 5 ہندسوں کا ہونا چاہیے۔'); return; }
     if(cd===wiz.ownerCode){ renderWiz('بیکری کا کوڈ مالک کے کوڈ سے الگ رکھیں۔'); return; }
+    if(isWeakCode(cd)){ renderWiz(weakCodeMsg()); return; }
     wiz.bName = n; wiz.bCode = cd; wiz.bPhone = $('wizBPhone').value.trim(); wiz.step = 4;
   } else if(wiz.step===4){
     wiz.cutoff = $('wizCutoff').value || '10:00';
@@ -1390,10 +2121,17 @@ function wizFinish(mode){
     S.settings.cutoff = wiz.cutoff;
     S.settings.fineLate = wiz.fineLate;
     S.settings.fineMissed = wiz.fineMissed;
-    S.branches = [{id:'b1', name:wiz.bName, ownerName:'', phone:wiz.bPhone||'', area:'', creditLimit:50000, codeHash:sha256hex(wiz.bCode)}];
+    S.branches = [{id:'b1', name:wiz.bName, ownerName:'', phone:wiz.bPhone||'', area:'', creditLimit:50000, active:true, note:'', codeHash:sha256hex(wiz.bCode)}];
   }
-  enrichItems(); lastSynced = emptySyncedRep(); persist(); saveSnapshot('manual');
+  enrichItems(); lastSynced = emptySyncedRep();
   session = {role:'owner'};
+  persist(); saveSnapshot('manual');
+  if(FB.db && FB.uid){
+    FB.db.collection('sessions').doc(FB.uid).get().then(function(doc){
+      ensureSessionDoc('owner', wiz.ownerCode, doc.exists ? (doc.data()||{}) : null);
+    }).catch(function(){ ensureSessionDoc('owner', wiz.ownerCode, null); });
+    writeAudit('login', {branchName:'مالک (فیکٹری)', detail:'سیٹ اپ کے بعد اندر آیا'});
+  }
   toast('مبارک! ایپ تیار ہے ✓');
   enterApp();
 }
@@ -1403,6 +2141,8 @@ function wizFinish(mode){
 /* ================= اطلاعات ================= */
 function updateBell(){
   if(!session) return;
+  buildNav();
+  document.querySelectorAll('#sideNav .nav-btn, #bottomBar button').forEach(function(el){ el.classList.toggle('active', el.getAttribute('data-view')===currentView); });
   var n = computedAlerts().length;
   var c = $('bellCount');
   c.style.display = n>0 ? 'grid' : 'none';
@@ -1466,8 +2206,33 @@ function renderDashboard(){
   /* انتباہ */
   var alerts = computedAlerts().filter(function(a){ return a.kind!=='notordered'; });
   $('dashAlerts').innerHTML = alerts.length ? alerts.slice(0,8).map(function(a){ return '<div class="alert '+(a.level==='red'?'alert-red':'alert-amber')+'" style="box-shadow:none"><div><b>'+esc(a.title)+'</b><div class="alert-sub">'+esc(a.body)+'</div></div></div>'; }).join('') : '<div class="empty">کوئی انتباہ نہیں — سب ٹھیک ہے ✓</div>';
+  renderDashWidgets();
+  renderPinnedCharts();
   renderHistory();
   renderDashChart();
+}
+function renderDashWidgets(){
+  var c=stockCounts(); var low=lowStockAlerts();
+  var t=todayStr(), tm=addDays(t,1);
+  var plansToday=(S.plans||[]).filter(function(pl){return pl.date===t;});
+  var plansTom=(S.plans||[]).filter(function(pl){return pl.date===tm;});
+  function planSummary(plans){
+    var tasks=0,done=0,qty=0;
+    plans.forEach(function(pl){ Object.keys(pl.items||{}).forEach(function(k){ tasks++; qty+=+pl.items[k].qty||0; if(pl.items[k].state==='Tayyar') done++; }); });
+    return {tasks:tasks,done:done,qty:qty};
+  }
+  var pt=planSummary(plansToday), pm=planSummary(plansTom);
+  var top=low.slice(0,6).map(function(a){
+    return '<div class="order-row"><div style="flex:1;min-width:190px"><div class="or-main">'+esc(a.item.ur||a.item.name)+' — '+esc(a.branch.name)+'</div><div class="or-sub">'+esc(kitchenUr(a.item.kitchen))+' · بچا: <b>'+qtyFmt(a.qty)+' '+esc(a.item.unit)+'</b> · حد: '+qtyFmt(a.threshold)+' · '+fmtAgo(a.updatedAt)+'</div></div>'+stockChip({state:a.state,stale:a.stale})+'</div>';
+  }).join('');
+  $('dashWidgets').innerHTML='<div class="grid two-col mt">'+
+    '<div class="card"><h3>🚨 ختم ہونے والا مال</h3><div class="card-sub">ختم ہو گیا: <b style="color:var(--red)">'+c.finished+'</b> · ختم ہونے والا: <b>'+c.low+'</b> · پرانا اسٹاک: <b>'+c.stale+'</b>۔ یہ دیکھ کر کچن پہلے سے بنائی سوچ سکتا ہے۔</div>'+
+    '<div class="row-list mt">'+(top||'<div class="empty">کوئی چیز ختم یا کم نہیں — سب موجود ہے ✓</div>')+'</div>'+
+    '<div class="flex mt"><button class="btn btn-amber btn-sm" onclick="go(\'stock\')">بچا ہوا مال دیکھیں</button><button class="btn btn-primary btn-sm" onclick="go(\'plan\')">🧮 اگلا کیا بنائیں — حساب دیکھیں</button></div></div>'+
+    '<div class="card"><h3>🧮 بنانے کا منصوبہ</h3><div class="card-sub">آج کا منصوبہ: <b>'+pt.tasks+' کام</b> ('+pt.done+' تیار، کل مقدار '+qtyFmt(pt.qty)+')<br/>کل کا منصوبہ: <b>'+pm.tasks+' کام</b> (کل مقدار '+qtyFmt(pm.qty)+')</div>'+
+    (pt.tasks||pm.tasks?'':'<div class="empty mt">ابھی کوئی منصوبہ پکا نہیں ہوا۔ ”اگلا کیا بنائیں“ میں حساب دیکھ کر ایک دباؤ میں منصوبہ پکا کریں۔</div>')+
+    '<div class="flex mt"><button class="btn btn-amber btn-sm" onclick="go(\'plan\')">منصوبہ بنائیں / بدلیں</button><button class="btn btn-sm" onclick="go(\'kitchen\')">کچن بورڈ دیکھیں</button><button class="btn btn-sm" onclick="go(\'charts\')">📉 اپنا چارٹ بنائیں</button></div></div>'+
+    '</div>';
 }
 function kpi(label, value, note){ return '<div class="kpi"><div class="kpi-label">'+esc(label)+'</div><div class="kpi-value">'+esc(value)+'</div><div class="kpi-note">'+esc(note)+'</div></div>'; }
 function orderRowHTML(o, withAdvance){
@@ -1560,7 +2325,7 @@ function isLateFor(dateStr, type){
 }
 function renderOrderScreen(){
   var sel = $('ordBranch');
-  var branches = isOwner() ? S.branches : S.branches.filter(function(b){ return b.id===myBranchId(); });
+  var branches = isOwner() ? activeBranches() : S.branches.filter(function(b){ return b.id===myBranchId(); });
   sel.innerHTML = branches.map(function(b){ return '<option value="'+b.id+'">'+esc(b.name)+'</option>'; }).join('');
   if(!draft.branchId || !branches.some(function(b){ return b.id===draft.branchId; })) draft.branchId = branches.length ? branches[0].id : null;
   sel.value = draft.branchId || '';
@@ -1592,14 +2357,14 @@ function renderOrderTiles(){
   var q = ($('ordSearch') ? $('ordSearch').value : '') || '';
   var items = searchItems(q);
   var h = '';
-  KITCHENS.forEach(function(k){
-    var list = items.filter(function(it){ return it.kitchen===k; });
+  kitchenIds().forEach(function(k){
+    var list = items.filter(function(it){ return it.kitchen===k && !it.archived; });
     if(!list.length) return;
-    h += '<div class="cat-head"><h3>'+esc(KITCHEN_UR[k]||k)+'</h3><span>'+list.length+' چیزیں</span></div><div class="tile-grid">';
+    h += '<div class="cat-head"><h3>'+esc(kitchenUr(k))+'</h3><span>'+list.length+' چیزیں</span></div><div class="tile-grid">';
     list.forEach(function(it){
       var qty = +draft.items[it.id]||0;
       var blocked = !it.available && draft.type==='daily';
-      h += '<div class="tile'+(qty>0?' has-qty':'')+'"><div class="tile-swatch" style="background:'+(KITCHEN_COLORS[k]||'#888')+'">'+esc((it.ur||it.name).slice(0,2))+'</div>' +
+      h += '<div class="tile'+(qty>0?' has-qty':'')+'"><div class="tile-swatch" style="background:'+kitchenColor(k)+'">'+esc((it.ur||it.name).slice(0,2))+'</div>' +
         '<div class="tile-name">'+esc(it.ur||it.name)+'</div><div class="tile-meta">'+esc(it.name)+' · '+rs(it.rate)+' / '+esc(it.unit)+'</div>' +
         (it.available ? '' : '<span class="chip chip-bad" style="align-self:flex-start">آج دستیاب نہیں</span>') +
         (blocked ? '<div class="small">یہ چیز آج نہیں مل سکتی — قسم ”ایڈوانس آرڈر“ چن کر اگلے دن کے لیے مانگ سکتے ہیں۔</div>'
@@ -1692,7 +2457,7 @@ function deleteOrder(id){
   var o = S.orders.find(function(x){ return x.id===id; }); if(!o) return;
   if(S.dispatches.some(function(d){ return d.orderId===id; })){ toast('یہ آرڈر روانہ ہو چکا ہے — پہلے روانگی والے حصے سے چالان حذف کریں۔'); return; }
   if((o.status==='Dispatched'||o.status==='Received') && !isOwner()){ toast('روانہ شدہ آرڈر صرف مالک حذف کر سکتا ہے۔'); return; }
-  askConfirm('آرڈر حذف کریں؟', 'آرڈر '+o.code+' ('+fmtDate(o.date)+') حذف ہو جائے گا۔ اس پر لگا جرمانہ بھی ختم ہو جائے گا۔', 'پکا، حذف کریں', function(){
+  askConfirm('آرڈر حذف کریں؟', 'آرڈر '+o.code+' ('+fmtDate(o.date)+') حذف ہو جائے گا۔' + (lockEnforced() && !isOwner() ? ' اس پر لگا جرمانہ مالک ہی ختم کر سکتا ہے — مالک کو بتا دیں۔' : ' اس پر لگا جرمانہ بھی ختم ہو جائے گا۔'), 'پکا، حذف کریں', function(){
     S.orders = S.orders.filter(function(x){ return x.id!==id; });
     S.fines = S.fines.filter(function(f){ return f.orderId!==id; });
     persist();
@@ -1708,6 +2473,67 @@ function renderMyOrders(){
   $('myOrders').innerHTML = list.length ? list.map(function(o){ return orderRowHTML(o, false); }).join('') : '<div class="empty">ابھی اس بیکری کا کوئی آرڈر نہیں۔ اوپر چیزیں چن کر آرڈر محفوظ کریں۔</div>';
 }
 /* ================= کچن ================= */
+function planFor(date,kitchenId){ return (S.plans||[]).find(function(pl){return pl.date===date&&pl.kitchenId===kitchenId;})||null; }
+function renderKitchenPlanTasks(date){
+  var box=$('kitchenPlanTasks'); if(!box) return;
+  var h='';
+  kitchenList().forEach(function(k){
+    var pl=planFor(date,k.id); if(!pl) return;
+    var ids=Object.keys(pl.items||{});
+    if(!ids.length) return;
+    var done=ids.filter(function(id){return pl.items[id].state==='Tayyar';}).length;
+    h+='<div class="card mt"><div class="kitchen-head"><span class="k-badge" style="background:'+kitchenColor(k.id)+'">'+esc(kitchenUr(k.id))+'</span><b>پکا منصوبہ — '+ids.length+' کام ('+done+' تیار)</b><span class="small">پکا کیا: '+esc(pl.confirmedBy||'مالک')+' · '+esc(fmtDateTime(pl.confirmedAt))+'</span></div>';
+    ids.sort(function(a,b){return (+pl.items[b].qty||0)-(+pl.items[a].qty||0);}).forEach(function(id){
+      var it=itemById(id); var t=pl.items[id]; var state=t.state||'Pending';
+      var lowHere=lowStockAlerts().filter(function(a){return a.item.id===id&&(a.state==='finished'||a.state==='low');});
+      h+='<div class="plan-row"><div style="flex:1;min-width:200px"><div class="or-main">'+esc(it?(it.ur||it.name):'حذف شدہ چیز')+' — <b>'+qtyFmt(t.qty)+' '+esc(it?it.unit:'')+'</b> بنائیں</div>'+
+        '<div class="or-sub">حساب کی تجویز: '+qtyFmt(t.suggested!=null?t.suggested:t.qty)+' '+esc(it?it.unit:'')+(lowHere.length?' · <span style="color:var(--red);font-weight:800">⚠️ بیکری پر ختم/کم ہے ('+lowHere.length+' بیکریاں)</span>':'')+'</div></div>'+
+        '<span class="prod-toggle">'+[['Pending','بنانا ہے'],['Banana Shuru','بن رہا ہے'],['Tayyar','تیار ہے']].map(function(ps){return '<button class="'+(state===ps[0]?'on-'+(ps[0]==='Pending'?'pending':ps[0]==='Banana Shuru'?'doing':'done'):'')+'" onclick="planTaskSet(\''+pl.id+'\',\''+id+'\',\''+ps[0]+'\')">'+ps[1]+'</button>';}).join('')+'</span>'+
+        '<span class="flex"><button class="btn btn-sm" onclick="editPlanTask(\''+pl.id+'\',\''+id+'\')">مقدار بدلیں</button><button class="btn btn-sm" onclick="deletePlanTask(\''+pl.id+'\',\''+id+'\')">حذف</button></span></div>';
+    });
+    h+='<div class="flex mt"><button class="btn btn-sm" onclick="downloadKitchenPlan(\''+k.id.replace(/'/g,"\\'")+'\')">⬇ اس کچن کا منصوبہ ڈاؤن لوڈ</button><button class="btn btn-sm btn-wa" onclick="shareKitchenPlanWA(\''+k.id.replace(/'/g,"\\'")+'\')">📲 واٹس ایپ پر بھیجیں</button></div></div>';
+  });
+  box.innerHTML=h||'<div class="empty mt">اس تاریخ کا کوئی پکا منصوبہ نہیں — ”اگلا کیا بنائیں“ میں حساب دیکھ کر منصوبہ پکا کریں، کام یہاں خود آ جائیں گے۔</div>';
+}
+function planTaskSet(planId,itemId,state){
+  var pl=(S.plans||[]).find(function(x){return x.id===planId;}); if(!pl||!pl.items[itemId]) return;
+  pl.items[itemId].state=state; pl.updatedAt=Date.now();
+  persist(); renderKitchen();
+  toast(state==='Tayyar'?'تیار نشان لگ گیا ✓':state==='Banana Shuru'?'بنانا شروع نشان لگ گیا ✓':'بنانا ہے نشان لگ گیا ✓');
+}
+function editPlanTask(planId,itemId){
+  var pl=(S.plans||[]).find(function(x){return x.id===planId;}); if(!pl) return;
+  var it=itemById(itemId); var t=pl.items[itemId];
+  openModal('<h3>مقدار بدلیں — '+esc(it?(it.ur||it.name):'')+'</h3><p class="small">حساب کی تجویز '+qtyFmt(t.suggested!=null?t.suggested:t.qty)+' '+esc(it?it.unit:'')+' تھی۔ زیادہ رکھیں تو مال ضائع ہو سکتا ہے، کم رکھیں تو ختم ہو سکتا ہے۔</p><div class="field mt"><label>بنانی مقدار ('+esc(it?it.unit:'')+')</label><input type="number" id="ptQty" min="0" step="0.25" value="'+(+t.qty||0)+'" /></div><div class="flex mt"><button class="btn btn-primary" onclick="savePlanTask(\''+planId+'\',\''+itemId+'\')">محفوظ کریں</button><button class="btn" onclick="closeModal()">رہنے دیں</button></div>');
+}
+function savePlanTask(planId,itemId){
+  var pl=(S.plans||[]).find(function(x){return x.id===planId;}); if(!pl) return;
+  var v=Math.max(0,+$('ptQty').value||0);
+  if(v<=0){ delete pl.items[itemId]; } else pl.items[itemId].qty=v;
+  pl.updatedAt=Date.now(); persist(); closeModal(); renderKitchen(); toast('منصوبے کی مقدار بدل گئی ✓');
+}
+function deletePlanTask(planId,itemId){
+  var pl=(S.plans||[]).find(function(x){return x.id===planId;}); if(!pl) return;
+  var it=itemById(itemId); var backup=cloneObj(pl.items[itemId]);
+  askConfirm('یہ کام حذف کریں؟','”'+(it?(it.ur||it.name):'')+'“ اس دن کے منصوبے سے نکل جائے گا۔ بعد میں ”اگلا کیا بنائیں“ سے دوبارہ شامل کر سکتے ہیں۔','پکا، حذف کریں',function(){
+    delete pl.items[itemId]; pl.updatedAt=Date.now(); persist(); renderKitchen();
+    offerUndo('کام حذف ہو گیا — '+(it?(it.ur||it.name):''),function(){ var p2=(S.plans||[]).find(function(x){return x.id===planId;}); if(p2){ p2.items[itemId]=backup; persist(); renderKitchen(); } });
+    toast('کام حذف ہو گیا۔');
+  });
+}
+function kitchenPlanText(kitchenId,date){
+  var pl=planFor(date,kitchenId);
+  var lines=[(S.settings.factoryName||''),'بنانے کا منصوبہ — کچن: '+kitchenUr(kitchenId),'تاریخ: '+fmtDate(date),'--------------------------'];
+  if(!pl||!Object.keys(pl.items||{}).length){ lines.push('اس دن کا کوئی پکا منصوبہ نہیں۔'); return lines.join('\n'); }
+  Object.keys(pl.items).sort(function(a,b){return (+pl.items[b].qty||0)-(+pl.items[a].qty||0);}).forEach(function(id){
+    var it=itemById(id); var t=pl.items[id];
+    lines.push('• '+(it?(it.ur||it.name):'حذف شدہ چیز')+' — '+qtyFmt(t.qty)+' '+(it?it.unit:'')+' بنائیں ('+(t.state==='Tayyar'?'تیار ہے':t.state==='Banana Shuru'?'بن رہا ہے':'بنانا ہے')+')');
+  });
+  lines.push('--------------------------'); lines.push('پکا کیا: '+(pl.confirmedBy||'مالک')+' — '+fmtDateTime(pl.confirmedAt));
+  return lines.join('\n');
+}
+function downloadKitchenPlan(kitchenId){ var date=$('kitchenDate').value||todayStr(); downloadText(kitchenPlanText(kitchenId,date),'kitchen-plan-'+date+'.txt'); toast('منصوبہ ڈاؤن لوڈ ہو گیا ✓'); }
+function shareKitchenPlanWA(kitchenId){ var date=$('kitchenDate').value||todayStr(); openWA('',kitchenPlanText(kitchenId,date)); }
 function renderKitchen(){
   var dateEl = $('kitchenDate');
   if(!dateEl.value) dateEl.value = todayStr();
@@ -1715,14 +2541,16 @@ function renderKitchen(){
   var q = ($('kitchenSearch') ? $('kitchenSearch').value : '') || '';
   var totals = totalsByKitchen(date);
   var grandQty = 0;
-  KITCHENS.forEach(function(k){ Object.keys(totals[k]).forEach(function(id){ grandQty += totals[k][id]; }); });
-  $('kitchenSummary').textContent = fmtDate(date) + ' — کل بنائی: ' + qtyFmt(grandQty) + ' مقدار';
+  Object.keys(totals).forEach(function(k){ Object.keys(totals[k]).forEach(function(id){ grandQty += totals[k][id]; }); });
+  $('kitchenSummary').textContent = fmtDate(date) + ' — آرڈروں کی کل بنائی: ' + qtyFmt(grandQty) + ' مقدار';
+  renderKitchenPlanTasks(date);
   var prod = S.prod[date] || {};
-  var h = '';
-  KITCHENS.forEach(function(k){
+  var h = '<h3 class="sect-title">آج کے آرڈر — کچن وار کل حساب</h3>';
+  kitchenList(true).forEach(function(kk){
+    var k=kk.id; if(!totals[k]) return;
     var ids = Object.keys(totals[k]).filter(function(id){ var it = itemById(id); return it && (!q || searchItems(q).some(function(s){ return s.id===id; })); });
     if(!ids.length) return;
-    h += '<div class="card mt"><div class="kitchen-head"><span class="k-badge" style="background:'+(KITCHEN_COLORS[k]||'#666')+'">'+esc(KITCHEN_UR[k]||k)+'</span><b>'+ids.length+' چیزیں بنانی ہیں</b></div><div class="table-wrap mt"><table><tr><th>چیز</th><th class="num">کل مقدار</th><th>حالت</th><th>بیکری وار تفصیل</th></tr>';
+    h += '<div class="card mt"><div class="kitchen-head"><span class="k-badge" style="background:'+kitchenColor(k)+'">'+esc(kitchenUr(k))+'</span><b>'+ids.length+' چیزیں آرڈر میں ہیں</b></div><div class="table-wrap mt"><table><tr><th>چیز</th><th class="num">کل مقدار</th><th>حالت</th><th>بیکری وار تفصیل</th></tr>';
     ids.sort(function(a,b){ return totals[k][b]-totals[k][a]; }).forEach(function(id){
       var it = itemById(id); var state = prod[id] || 'Pending';
       var bd = branchBreakdown(date, id).map(function(r){ return esc(r.branch?r.branch.name:'؟') + ': ' + qtyFmt(r.qty); }).join(' · ');
@@ -1730,9 +2558,9 @@ function renderKitchen(){
         '<td><span class="prod-toggle">' + PROD_STATES.map(function(ps){ return '<button class="'+(state===ps ? 'on-'+(ps==='Pending'?'pending':(ps==='Banana Shuru'?'doing':'done')) : '')+'" onclick="prodSet(\''+id+'\',\''+ps+'\')">'+esc(PROD_UR[ps])+'</button>'; }).join('') + '</span></td>' +
         '<td><details class="breakdown"><summary>تفصیل دیکھیں</summary><div class="small">'+bd+'</div></details></td></tr>';
     });
-    h += '</table></div><div class="flex mt"><button class="btn btn-sm" onclick="downloadKitchenList(\''+k.replace(/'/g,"\\'")+'\')">⬇ اس کچن کی فہرست ڈاؤن لوڈ</button></div></div>';
+    h += '</table></div><div class="flex mt"><button class="btn btn-sm" onclick="downloadKitchenList(\''+k.replace(/'/g,"\\'")+'\')">⬇ اس کچن کی آرڈر فہرست ڈاؤن لوڈ</button></div></div>';
   });
-  $('kitchenBoards').innerHTML = h || '<div class="empty mt">اس تاریخ کے لیے کوئی آرڈر نہیں — اوپر تاریخ بدل کر دیکھیں۔</div>';
+  $('kitchenBoards').innerHTML = h + (grandQty?'':'<div class="empty mt">اس تاریخ کے لیے کوئی آرڈر نہیں — اوپر تاریخ بدل کر دیکھیں۔</div>');
 }
 function prodSet(itemId, state){
   var date = $('kitchenDate').value || todayStr();
@@ -1743,7 +2571,7 @@ function prodSet(itemId, state){
 function downloadKitchenList(k){
   var date = $('kitchenDate').value || todayStr();
   var totals = totalsByKitchen(date)[k] || {};
-  var lines = [(S.settings.factoryName||''), 'کچن: ' + (KITCHEN_UR[k]||k), 'تاریخ: ' + fmtDate(date), '--------------------------'];
+  var lines = [(S.settings.factoryName||''), 'کچن: ' + kitchenUr(k), 'تاریخ: ' + fmtDate(date), '--------------------------'];
   Object.keys(totals).forEach(function(id){ var it = itemById(id); if(it) lines.push((it.ur||it.name) + ' (' + it.name + '): ' + qtyFmt(totals[id]) + ' ' + it.unit); });
   if(lines.length===4) lines.push('کوئی چیز نہیں۔');
   downloadText(lines.join('\n'), 'kitchen-' + date + '.txt');
@@ -1751,6 +2579,225 @@ function downloadKitchenList(k){
 </script>
 
 <script>
+/* ================= اگلا کیا بنائیں — بنانے کا حساب =================
+   حساب: ضرورت = پکا/لکھا آرڈر + ایڈوانس + اسی دن (ہفتے کے دن) کی اوسط سے اضافی مانگ + اضافی فیصد
+   موجود = بیکریوں پر بچا مال + تیار/بن رہا منصوبہ + بھیجا ہوا جو ابھی اسٹاک میں نہیں گنا گیا
+   تجویز = ضرورت − موجود − ضائع مال کی احتیاط، پھر بیچ/اکائی کے حساب سے پورا عدد */
+var planDraft = {}; /* key: date|itemId -> مالک کی رکھی مقدار */
+function weekdayOf(dateStr){ return new Date(dateStr+'T12:00:00').getDay(); }
+function dispatchQtyOn(date,itemId,branchId){
+  var q=0;
+  S.dispatches.forEach(function(d){ if(d.date===date && (!branchId||d.branchId===branchId)) q+=+((d.items||{})[itemId]||0); });
+  return q;
+}
+function weekdayAvgDispatch(itemId,targetDate,avgDays){
+  var wd=weekdayOf(targetDate); var sum=0,days=0;
+  for(var i=1;i<=avgDays;i++){ var d=addDays(targetDate,-i); if(weekdayOf(d)===wd){ sum+=dispatchQtyOn(d,itemId); days++; } }
+  return days?{avg:sum/days,days:days}:{avg:0,days:0};
+}
+function wastageRate(itemId,days){
+  var from=addDays(todayStr(),-days);
+  var waste=0,sent=0;
+  S.wastage.forEach(function(w){ if(w.itemId===itemId&&w.date>=from) waste+=+w.qty||0; });
+  S.dispatches.forEach(function(d){ if(d.date>=from) sent+=+((d.items||{})[itemId]||0); });
+  return {waste:waste,sent:sent,rate:sent>0?waste/sent:0};
+}
+function roundSuggested(qty,it){
+  if(qty<=0) return 0;
+  var batch=+it.batchSize||0;
+  if(batch>0) return Math.ceil(qty/batch)*batch;
+  if(it.unit==='kg') return Math.ceil(qty*2)/2;
+  return Math.ceil(qty);
+}
+function computePlanRow(it,date){
+  var cfg=calcCfg();
+  var branches=activeBranches();
+  /* پکا/لکھا آرڈر: جس بیکری نے اس دن کا روز آرڈر لکھ دیا، اسی کو گنیں؛ باقی کا پکا آرڈر */
+  var standing=0, writtenDaily=0;
+  branches.forEach(function(b){
+    var daily=0,hasDaily=false;
+    ordersOn(date,['daily']).forEach(function(o){ if(o.branchId===b.id){ hasDaily=true; daily+=+((o.items||{})[it.id]||0); } });
+    if(hasDaily) writtenDaily+=daily;
+    else standing+=+(((S.standing[b.id]||{})[it.id])||0);
+  });
+  var advance=0;
+  ordersOn(date,['advance']).forEach(function(o){ advance+=+((o.items||{})[it.id]||0); });
+  var confirmed=standing+writtenDaily;
+  var wa=weekdayAvgDispatch(it.id,date,+cfg.avgDays||28);
+  var extraDemand=Math.max(0,wa.avg-confirmed);
+  var needBeforeSafety=confirmed+advance+extraDemand;
+  var safety=needBeforeSafety*(+cfg.extraPct||0)/100;
+  var needed=needBeforeSafety+safety;
+  /* موجود مال */
+  var remaining=0,staleCount=0,finishedAt=[],lowAt=[];
+  branches.forEach(function(b){
+    var st=stockStatus(b.id,it.id);
+    if(st.entry) remaining+=st.qty;
+    if(st.stale&&st.entry) staleCount++;
+    if(st.state==='finished') finishedAt.push(b.name);
+    if(st.state==='low') lowAt.push(b.name);
+  });
+  var plannedReady=0,plannedTotal=0;
+  (S.plans||[]).forEach(function(pl){
+    if(pl.date!==date) return;
+    var t=(pl.items||{})[it.id]; if(!t) return;
+    plannedTotal+=+t.qty||0;
+    if(t.state==='Tayyar'||t.state==='Banana Shuru') plannedReady+=+t.qty||0;
+  });
+  /* بھیجا ہوا جو اسٹاک میں ابھی نہیں گنا گیا: آج کی روانگی، اور بیکری نے اس کے بعد اسٹاک تازہ نہیں کیا */
+  var dispatchedNotCounted=0;
+  if(date>todayStr()){
+    S.dispatches.forEach(function(d){
+      if(d.date!==todayStr()) return;
+      var q=+((d.items||{})[it.id]||0); if(q<=0) return;
+      var e=stockEntry(d.branchId,it.id);
+      var counted=e&&e.updatedAt&&d.createdAt&&e.updatedAt>=d.createdAt;
+      if(!counted) dispatchedNotCounted+=q;
+    });
+  }
+  var available=remaining+plannedReady+dispatchedNotCounted;
+  var wr=wastageRate(it.id,+cfg.wastageDays||30);
+  var caution=wr.rate>=(+cfg.wastagePct||10)/100 && wr.waste>0;
+  var raw=needed-available;
+  var wasteReduction=0;
+  if(caution&&raw>0){ wasteReduction=raw*Math.min(wr.rate,0.3); raw-=wasteReduction; }
+  var suggested=roundSuggested(raw,it);
+  var group=suggested<=0?'dont':(caution?'caution':'make');
+  var reason='';
+  if(group==='dont'){
+    reason='نہ بنائیں — مال پہلے سے موجود ہے: ضرورت تقریباً '+qtyFmt(Math.round(needed*10)/10)+' '+it.unit+'، موجود '+qtyFmt(available)+' '+it.unit+' (بیکریوں پر بچا '+qtyFmt(remaining)+(plannedReady?', تیار/بن رہا '+qtyFmt(plannedReady):'')+(dispatchedNotCounted?', بھیجا ہوا '+qtyFmt(dispatchedNotCounted):'')+')۔ اور بنایا تو ضائع ہونے کا خطرہ ہے۔';
+  }else{
+    reason='ضرورت '+qtyFmt(Math.round(needed*10)/10)+' '+it.unit+' = پکا/لکھا آرڈر '+qtyFmt(confirmed)+' + ایڈوانس '+qtyFmt(advance)+' + '+DAYS_UR[weekdayOf(date)]+' کی اوسط سے اضافی '+qtyFmt(Math.round(extraDemand*10)/10)+' + اضافی '+qtyFmt(+cfg.extraPct||0)+'٪ ('+qtyFmt(Math.round(safety*10)/10)+')۔ موجود '+qtyFmt(available)+' '+it.unit+' (بچا '+qtyFmt(remaining)+(plannedReady?', تیار/بن رہا '+qtyFmt(plannedReady):'')+(dispatchedNotCounted?', بھیجا ہوا '+qtyFmt(dispatchedNotCounted):'')+')'+(wasteReduction?', ضائع مال کی احتیاط میں '+qtyFmt(Math.round(wasteReduction*10)/10)+' کم رکھا':'')+' — اس لیے '+qtyFmt(suggested)+' '+it.unit+' بنائیں'+((+it.batchSize||0)>0?' (ایک بار میں '+qtyFmt(it.batchSize)+' '+it.unit+' بنتا ہے)':'')+'۔';
+  }
+  if(finishedAt.length) reason+=' ⚠️ بیکری پر ختم ہے: '+finishedAt.join('، ')+'۔';
+  else if(lowAt.length) reason+=' ⚠️ بیکری پر کم ہے: '+lowAt.join('، ')+'۔';
+  if(staleCount) reason+=' ⏰ '+staleCount+' بیکری کا اسٹاک پرانا ہے — عدد بدل سکتا ہے۔';
+  if(caution) reason+=' ضائع مال پچھلے '+qtyFmt(+cfg.wastageDays||30)+' دن میں '+qtyFmt(wr.waste)+' '+it.unit+' ہوا ('+Math.round(wr.rate*100)+'٪) — اس لیے کم بنائیں۔';
+  return {item:it,kitchenId:it.kitchen,date:date,standing:standing,writtenDaily:writtenDaily,confirmed:confirmed,advance:advance,
+    weekdayAvg:wa.avg,weekdayDays:wa.days,extraDemand:extraDemand,safety:safety,needed:needed,
+    remaining:remaining,plannedReady:plannedReady,plannedTotal:plannedTotal,dispatchedNotCounted:dispatchedNotCounted,available:available,
+    wasteRate:wr.rate,wasteQty:wr.waste,caution:caution,wasteReduction:wasteReduction,suggested:suggested,group:group,reason:reason,
+    finishedAt:finishedAt,lowAt:lowAt,staleCount:staleCount};
+}
+function computePlan(date){
+  return S.items.filter(function(it){return !it.archived&&it.available!==false;}).map(function(it){return computePlanRow(it,date);});
+}
+function planDraftQty(row){
+  var key=row.date+'|'+row.item.id;
+  if(planDraft[key]!=null) return +planDraft[key]||0;
+  var pl=planFor(row.date,row.kitchenId);
+  if(pl&&pl.items&&pl.items[row.item.id]) return +pl.items[row.item.id].qty||0;
+  return row.suggested;
+}
+function planWarning(row,qty){
+  var s=row.suggested;
+  if(s<=0&&qty>0) return {cls:'warn-over',text:'⚠️ زیادہ بن رہا ہے — حساب کہتا ہے نہ بنائیں، ضائع ہونے کا خطرہ ہے۔'};
+  if(s>0&&qty>s*1.1&&qty-s>=1) return {cls:'warn-over',text:'⚠️ زیادہ بن رہا ہے، ضائع ہونے کا خطرہ ہے (تجویز '+qtyFmt(s)+' '+row.item.unit+')۔'};
+  if(s>0&&qty<s*0.9) return {cls:'warn-under',text:'⚠️ کم بن رہا ہے، مال ختم ہو سکتا ہے (تجویز '+qtyFmt(s)+' '+row.item.unit+')۔'};
+  return null;
+}
+function setPlanDraft(itemId,date,v){
+  planDraft[date+'|'+itemId]=Math.max(0,+v||0);
+  renderPlan();
+}
+function resetPlanDraft(){ planDraft={}; renderPlan(); toast('مقداریں حساب کی تجویز پر واپس آ گئیں ✓'); }
+function renderPlan(){
+  var dateEl=$('planDate'); if(!dateEl) return;
+  if(!dateEl.value) dateEl.value=addDays(todayStr(),1);
+  var date=dateEl.value;
+  var kSel=$('planKitchen'); var curK=kSel.value;
+  kSel.innerHTML='<option value="">سب کچن ایک ساتھ</option>'+kitchenList().map(function(k){return '<option value="'+esc(k.id)+'">'+esc(kitchenUr(k.id))+'</option>';}).join('');
+  if(curK) kSel.value=curK;
+  var q=($('planSearch')?$('planSearch').value:'')||'';
+  var groupF=$('planGroup').value||'all', sortF=$('planSort').value||'qty';
+  var rows=computePlan(date);
+  if(curK) rows=rows.filter(function(r){return r.kitchenId===curK;});
+  if(q){ var ids=searchItems(q).map(function(i){return i.id;}); rows=rows.filter(function(r){return ids.indexOf(r.item.id)>=0;}); }
+  var allRows=rows.slice();
+  if(groupF!=='all') rows=rows.filter(function(r){return r.group===groupF;});
+  function sortRows(list){
+    return list.slice().sort(function(a,b){
+      if(sortF==='name') return String(a.item.ur||a.item.name).localeCompare(String(b.item.ur||b.item.name));
+      if(sortF==='urgent') return (b.finishedAt.length-a.finishedAt.length)||(b.lowAt.length-a.lowAt.length)||(b.suggested-a.suggested);
+      return b.suggested-a.suggested;
+    });
+  }
+  var make=allRows.filter(function(r){return r.group==='make';}), caution=allRows.filter(function(r){return r.group==='caution';}), dont=allRows.filter(function(r){return r.group==='dont';});
+  $('planSummary').innerHTML=fmtDate(date)+' — بنائیں: <b>'+make.length+' چیزیں</b> · احتیاط کم بنائیں: <b>'+caution.length+'</b> · نہ بنائیں: <b>'+dont.length+'</b> · کل تجویز شدہ مقدار: <b>'+qtyFmt(allRows.reduce(function(a,r){return a+r.suggested;},0))+'</b>';
+  var groupMeta={make:{title:'✅ بنائیں',sub:'یہ چیزیں بنانی ہیں — مقدار حساب سے آئی ہے، چاہیں تو بدل لیں۔'},
+    caution:{title:'🟠 احتیاط — کم بنائیں',sub:'ان کا ضائع مال زیادہ ہوتا ہے، اس لیے تجویز کم رکھی گئی ہے۔'},
+    dont:{title:'⛔ نہ بنائیں',sub:'مال پہلے سے موجود ہے — اور بنایا تو ضائع ہوگا۔ پھر بھی بنانا ہو تو مقدار لکھ دیں، انتباہ آ جائے گا۔'}};
+  var h='';
+  kitchenList().forEach(function(k){
+    if(curK&&curK!==k.id) return;
+    var kRows=rows.filter(function(r){return r.kitchenId===k.id;});
+    var kAll=allRows.filter(function(r){return r.kitchenId===k.id;});
+    if(!kAll.length) return;
+    var pl=planFor(date,k.id);
+    var totQty=kAll.reduce(function(a,r){return a+planDraftQty(r);},0);
+    h+='<div class="card mt"><div class="kitchen-head"><span class="k-badge" style="background:'+kitchenColor(k.id)+'">'+esc(kitchenUr(k.id))+'</span><b>'+kAll.length+' چیزیں</b><span class="small">رکھی گئی کل مقدار: '+qtyFmt(totQty)+(pl?' · منصوبہ پکا ہے ('+esc(pl.confirmedBy||'مالک')+', '+esc(fmtDateTime(pl.confirmedAt))+')':' · منصوبہ ابھی پکا نہیں')+'</span></div>';
+    ['make','caution','dont'].forEach(function(g){
+      var list=sortRows(kRows.filter(function(r){return r.group===g;}));
+      if(!list.length) return;
+      h+='<div class="plan-group"><h3>'+groupMeta[g].title+' ('+list.length+')</h3><div class="card-sub">'+groupMeta[g].sub+'</div><div class="mt">';
+      list.forEach(function(r){
+        var qty=planDraftQty(r); var warn=planWarning(r,qty);
+        h+='<div class="plan-row"><div style="flex:1;min-width:210px"><div class="or-main">'+esc(r.item.ur||r.item.name)+' <span class="small">'+esc(r.item.name)+' · '+esc(catName(r.item.category))+'</span></div>'+
+          '<div class="or-sub">تجویز: <b>'+qtyFmt(r.suggested)+' '+esc(r.item.unit)+'</b> · ضرورت '+qtyFmt(Math.round(r.needed*10)/10)+' · موجود '+qtyFmt(r.available)+(r.finishedAt.length?' · <span style="color:var(--red);font-weight:800">بیکری پر ختم ہے</span>':r.lowAt.length?' · <span style="color:var(--amber-chip);font-weight:800">بیکری پر کم ہے</span>':'')+'</div></div>'+
+          '<span class="big-stepper"><button onclick="setPlanDraft(\''+r.item.id+'\',\''+date+'\','+(Math.max(0,qty-((+r.item.batchSize||0)>0?+r.item.batchSize:(r.item.unit==='kg'?0.5:1))))+')" aria-label="کم کریں">−</button>'+
+          '<input type="number" min="0" step="0.25" value="'+(qty||'')+'" placeholder="0" onchange="setPlanDraft(\''+r.item.id+'\',\''+date+'\',this.value)" aria-label="بنانی مقدار" />'+
+          '<button onclick="setPlanDraft(\''+r.item.id+'\',\''+date+'\','+(qty+((+r.item.batchSize||0)>0?+r.item.batchSize:(r.item.unit==='kg'?0.5:1)))+')" aria-label="بڑھائیں">+</button></span>'+
+          '<span class="small">'+esc(r.item.unit)+' بنائیں</span>'+
+          '<div class="reason">'+esc(r.reason)+(warn?'<div class="'+warn.cls+'">'+esc(warn.text)+'</div>':'')+'</div></div>';
+      });
+      h+='</div></div>';
+    });
+    if(!kRows.length) h+='<div class="empty mt">اس گروپ/تلاش میں اس کچن کی کوئی چیز نہیں۔</div>';
+    h+='<div class="flex mt"><button class="btn btn-primary" onclick="confirmPlan(\''+k.id.replace(/'/g,"\\'")+'\')">✓ '+esc(kitchenUr(k.id))+' کا منصوبہ پکا کریں</button>'+
+      '<button class="btn btn-sm" onclick="downloadKitchenPlanFor(\''+k.id.replace(/'/g,"\\'")+'\',\''+date+'\')">⬇ اس کچن کا منصوبہ ڈاؤن لوڈ</button></div></div>';
+  });
+  $('planBoards').innerHTML=h||'<div class="empty mt">کوئی چیز نہیں ملی — تلاش یا کچن بدل کر دیکھیں۔</div>';
+}
+function confirmPlan(kitchenId,silent){
+  var date=$('planDate').value||addDays(todayStr(),1);
+  var rows=computePlan(date).filter(function(r){return r.kitchenId===kitchenId;});
+  var existing=planFor(date,kitchenId);
+  var items={};
+  rows.forEach(function(r){
+    var qty=planDraftQty(r);
+    if(qty>0){
+      var prev=existing&&existing.items?existing.items[r.item.id]:null;
+      items[r.item.id]={qty:qty,suggested:r.suggested,state:prev?prev.state:'Pending',reason:r.reason};
+    }
+  });
+  if(existing){ existing.items=items; existing.status='confirmed'; existing.confirmedBy='مالک'; existing.confirmedAt=Date.now(); existing.updatedAt=Date.now(); }
+  else S.plans.push({id:uid('plan'),date:date,kitchenId:kitchenId,status:'confirmed',items:items,confirmedBy:'مالک',confirmedAt:Date.now(),updatedAt:Date.now()});
+  rows.forEach(function(r){ delete planDraft[date+'|'+r.item.id]; });
+  persist();
+  if(!silent){ renderPlan(); updateBell(); savedModal('منصوبہ پکا ہو گیا ✓',esc(kitchenUr(kitchenId))+' کے <b>'+Object.keys(items).length+' کام</b> '+fmtDate(date)+' کے لیے کچن بورڈ پر چلے گئے ہیں۔ کچن والا وہاں ”بنانا ہے / بن رہا ہے / تیار ہے“ نشان لگائے گا۔','kitchen'); }
+  return Object.keys(items).length;
+}
+function confirmPlanAll(){
+  var date=$('planDate').value||addDays(todayStr(),1);
+  var total=0;
+  kitchenList().forEach(function(k){ total+=confirmPlan(k.id,true); });
+  renderPlan(); updateBell();
+  savedModal('سب منصوبے پکے ہو گئے ✓',fmtDate(date)+' کے لیے <b>'+total+' کام</b> تمام کچنوں کے بورڈ پر چلے گئے ہیں۔ اب ہر کچن کو پتا ہے کیا بنانا ہے، کتنا بنانا ہے، اور کیا نہیں بنانا۔','kitchen');
+}
+function planTextAll(date){
+  var lines=[(S.settings.factoryName||''),'بنانے کا منصوبہ — '+fmtDate(date),'=============================='];
+  kitchenList().forEach(function(k){
+    lines.push(''); lines.push(kitchenPlanText(k.id,date));
+    var rows=computePlan(date).filter(function(r){return r.kitchenId===k.id&&r.group==='dont';});
+    if(rows.length){ lines.push('نہ بنائیں: '+rows.map(function(r){return (r.item.ur||r.item.name)+' (موجود '+qtyFmt(r.available)+' '+r.item.unit+')';}).join('، ')); }
+  });
+  return lines.join('\n');
+}
+function downloadKitchenPlanFor(kitchenId,date){ downloadText(kitchenPlanText(kitchenId,date),'kitchen-plan-'+date+'.txt'); toast('منصوبہ ڈاؤن لوڈ ہو گیا ✓'); }
+function downloadPlan(){ var date=$('planDate').value||addDays(todayStr(),1); downloadText(planTextAll(date),'plan-'+date+'.txt'); toast('منصوبہ ڈاؤن لوڈ ہو گیا ✓'); }
+function sharePlanWA(){ var date=$('planDate').value||addDays(todayStr(),1); openWA('',planTextAll(date)); }
+
+
 /* ================= روانگی / چالان ================= */
 var dspState = null;
 var SHORT_REASONS = ['کم بنا','خراب ہو گیا','بیکری نے کم مانگا','گاڑی میں جگہ نہیں','دیگر'];
@@ -1872,7 +2919,7 @@ function deleteDispatch(id){
 function renderDemand(){
   var tomorrow = addDays(todayStr(), 1);
   var standingTotals = {};
-  S.branches.forEach(function(b){ var s = S.standing[b.id]||{}; Object.keys(s).forEach(function(k){ standingTotals[k] = (standingTotals[k]||0) + (+s[k]||0); }); });
+  activeBranches().forEach(function(b){ var s = S.standing[b.id]||{}; Object.keys(s).forEach(function(k){ standingTotals[k] = (standingTotals[k]||0) + (+s[k]||0); }); });
   var advTotals = {};
   ordersOn(tomorrow, ['advance']).forEach(function(o){ Object.keys(o.items).forEach(function(k){ advTotals[k] = (advTotals[k]||0) + (+o.items[k]||0); }); });
   var dailyTotals = {};
@@ -1890,11 +2937,11 @@ function renderDemand(){
     var it = itemById(k); if(!it) return null;
     if(q && !searchItems(q).some(function(s){ return s.id===k; })) return null;
     var st = standingTotals[k]||0, av = advTotals[k]||0, dl = dailyTotals[k]||0, avg = avgDailyDemand(k, 7);
-    var suggested = Math.max(st + av + dl, Math.round(avg));
-    return {it:it, st:st, av:av, dl:dl, avg:avg, suggested:suggested};
+    var calc = computePlanRow(it, tomorrow);
+    return {it:it, st:st, av:av, dl:dl, avg:avg, suggested:calc.suggested, remaining:calc.remaining, group:calc.group};
   }).filter(Boolean).sort(function(a,b){ return b.suggested - a.suggested; });
-  $('demandTable').innerHTML = '<tr><th>چیز</th><th class="num">پکا آرڈر</th><th class="num">ایڈوانس</th><th class="num">آج لکھا آرڈر</th><th class="num">7 دن اوسط</th><th class="num">تجویز شدہ بنائی</th></tr>' +
-    (rows.length ? rows.map(function(r){ return '<tr><td><b>'+esc(r.it.ur||r.it.name)+'</b><div class="small">'+esc(r.it.name)+'</div></td><td class="num">'+qtyFmt(r.st)+'</td><td class="num">'+qtyFmt(r.av)+'</td><td class="num">'+qtyFmt(r.dl)+'</td><td class="num">'+qtyFmt(Math.round(r.avg*10)/10)+'</td><td class="num"><b>'+qtyFmt(r.suggested)+' '+esc(r.it.unit)+'</b></td></tr>'; }).join('') : '<tr><td colspan="6">کوئی چیز نہیں ملی۔</td></tr>');
+  $('demandTable').innerHTML = '<tr><th>چیز</th><th class="num">پکا آرڈر</th><th class="num">ایڈوانس</th><th class="num">بیکریوں پر بچا</th><th class="num">7 دن اوسط</th><th class="num">بنائیں (حساب سے)</th></tr>' +
+    (rows.length ? rows.map(function(r){ return '<tr><td><b>'+esc(r.it.ur||r.it.name)+'</b><div class="small">'+esc(r.it.name)+' · '+esc(kitchenUr(r.it.kitchen))+'</div></td><td class="num">'+qtyFmt(r.st)+'</td><td class="num">'+qtyFmt(r.av)+'</td><td class="num">'+qtyFmt(r.remaining)+'</td><td class="num">'+qtyFmt(Math.round(r.avg*10)/10)+'</td><td class="num"><b>'+(r.group==='dont'?'نہ بنائیں':qtyFmt(r.suggested)+' '+esc(r.it.unit))+'</b></td></tr>'; }).join('') : '<tr><td colspan="6">کوئی چیز نہیں ملی۔</td></tr>');
   var aq = ($('advSearch') ? $('advSearch').value : '') || '';
   var adv = S.orders.filter(function(o){ return o.type==='advance' && o.date>=todayStr(); }).sort(function(a,b){ return a.date<b.date?-1:1; }).filter(function(o){ return orderMatches(aq,o); });
   $('advanceList').innerHTML = adv.length ? adv.map(function(o){ return orderRowHTML(o, false); }).join('') : '<div class="empty">کوئی ایڈوانس آرڈر نہیں۔</div>';
@@ -2004,11 +3051,40 @@ function stockBranchId(){
   if(!isOwner()) return myBranchId();
   var el = $('stockBranch'); return el && el.value ? el.value : (S.branches[0] ? S.branches[0].id : null);
 }
+function stockStep(it){ return it.unit==='kg'?0.5:1; }
+function renderLowBoard(){
+  var q=($('lowSearch')?$('lowSearch').value:'')||'';
+  var f=($('lowFilter')?$('lowFilter').value:'')||'all';
+  var sortF=$('lowSort')?$('lowSort').value:'worst';
+  var alerts=lowStockAlerts().filter(function(a){
+    if(f==='finished'&&a.state!=='finished') return false;
+    if(f==='low'&&a.state!=='low') return false;
+    if(f==='stale'&&!a.stale) return false;
+    if(q&&!textMatches(q,a.branch.name+' '+a.item.name+' '+(a.item.ur||'')+' '+kitchenUr(a.item.kitchen))) return false;
+    return true;
+  });
+  if(sortF==='branch') alerts.sort(function(a,b){return a.branch.name.localeCompare(b.branch.name)||a.rank-b.rank;});
+  else if(sortF==='item') alerts.sort(function(a,b){return String(a.item.ur||a.item.name).localeCompare(String(b.item.ur||b.item.name))||a.rank-b.rank;});
+  var h='';
+  kitchenList(true).forEach(function(k){
+    var list=alerts.filter(function(a){return a.item.kitchen===k.id;});
+    if(!list.length) return;
+    h+='<div class="mt"><div class="kitchen-head"><span class="k-badge" style="background:'+kitchenColor(k.id)+'">'+esc(kitchenUr(k.id))+'</span><b>'+list.length+' چیزیں توجہ مانگتی ہیں</b></div><div class="row-list mt">';
+    list.forEach(function(a){
+      h+='<div class="order-row"><div style="flex:1;min-width:210px"><div class="or-main">'+esc(a.item.ur||a.item.name)+' — '+esc(a.branch.name)+'</div>'+
+        '<div class="or-sub">بچا: <b>'+qtyFmt(a.qty)+' '+esc(a.item.unit)+'</b> · کم کی حد: '+qtyFmt(a.threshold)+(a.sale?' · روز فروخت ~'+qtyFmt(a.sale):'')+' · آخری تازہ کاری: '+fmtAgo(a.updatedAt)+'</div></div>'+
+        stockChip({state:a.state,stale:a.stale})+
+        (isOwner()?'<button class="btn btn-sm" onclick="go(\'plan\')">🧮 بنانے کا حساب</button>':'')+'</div>';
+    });
+    h+='</div></div>';
+  });
+  $('lowBoard').innerHTML=h||'<div class="empty">اس حالت میں کوئی چیز نہیں — سب موجود اور تازہ ہے ✓</div>';
+}
 function renderStock(){
   var sel = $('stockBranch');
   if(isOwner()){
     var cur = sel.value;
-    sel.innerHTML = S.branches.map(function(b){ return '<option value="'+b.id+'">'+esc(b.name)+'</option>'; }).join('');
+    sel.innerHTML = activeBranches().map(function(b){ return '<option value="'+b.id+'">'+esc(b.name)+'</option>'; }).join('');
     if(cur && branchById(cur)) sel.value = cur;
     sel.disabled = false;
   } else {
@@ -2017,36 +3093,95 @@ function renderStock(){
   }
   var bid = stockBranchId();
   var wstB = $('wstBranch');
-  var wstBranches = isOwner() ? S.branches : S.branches.filter(function(b){ return b.id===myBranchId(); });
+  var wstBranches = isOwner() ? activeBranches() : S.branches.filter(function(b){ return b.id===myBranchId(); });
   var curW = wstB.value;
   wstB.innerHTML = wstBranches.map(function(b){ return '<option value="'+b.id+'">'+esc(b.name)+'</option>'; }).join('') + (isOwner() ? '<option value="factory">فیکٹری (کچن)</option>' : '');
   if(curW) wstB.value = curW;
   if(!$('wstDate').value) $('wstDate').value = todayStr();
   var wstI = $('wstItem'); var curI = wstI.value;
-  wstI.innerHTML = S.items.map(function(it){ return '<option value="'+it.id+'">'+esc(it.ur||it.name)+' ('+esc(it.name)+')</option>'; }).join('');
+  wstI.innerHTML = S.items.filter(function(it){return !it.archived;}).map(function(it){ return '<option value="'+it.id+'">'+esc(it.ur||it.name)+' ('+esc(it.name)+')</option>'; }).join('');
   if(curI) wstI.value = curI;
-  var alerts = lowStockAlerts().filter(function(a){ return a.branch.id===bid; });
-  $('stockAlerts').innerHTML = alerts.length ? alerts.map(function(a){ return '<div class="alert alert-red mb"><div>🚨 <b>'+esc(a.item.ur||a.item.name)+' ختم ہونے والا ہے</b><div class="alert-sub">صرف '+qtyFmt(a.qty)+' '+esc(a.item.unit)+' بچا ہے — روز فروخت تقریباً '+qtyFmt(a.sale)+'۔ فیکٹری کو خبر ہو گئی ہے۔</div></div></div>'; }).join('') : '';
+  var c=stockCounts();
+  $('stockKpis').innerHTML=
+    kpi('🔴 ختم ہو گیا',c.finished+' چیزیں','فوراً بنانی ہیں')+
+    kpi('🟠 ختم ہونے والا ہے',c.low+' چیزیں','حد پر یا اس سے نیچے')+
+    kpi('⏰ پرانا اسٹاک',c.stale+' چیزیں','آج تازہ نہیں کیا گیا')+
+    kpi('🟢 موجود ہے',c.ok+' چیزیں','ٹھیک حالت میں');
+  renderLowBoard();
+  var alerts = lowStockAlerts().filter(function(a){ return a.branch.id===bid && (a.state==='finished'||a.state==='low'); });
+  $('stockAlerts').innerHTML = alerts.length ? alerts.slice(0,5).map(function(a){ return '<div class="alert '+(a.state==='finished'?'alert-red':'alert-amber')+' mb"><div>'+(a.state==='finished'?'🔴':'🟠')+' <b>'+esc(a.item.ur||a.item.name)+(a.state==='finished'?' ختم ہو گیا ہے':' ختم ہونے والا ہے')+'</b><div class="alert-sub">بچا: '+qtyFmt(a.qty)+' '+esc(a.item.unit)+' — کم کی حد '+qtyFmt(a.threshold)+'۔ فیکٹری اور '+esc(kitchenUr(a.item.kitchen))+' کچن کو خبر ہو گئی ہے۔</div></div></div>'; }).join('') : '';
   var q = ($('stockSearch') ? $('stockSearch').value : '') || '';
-  var items = q ? searchItems(q) : S.items;
-  var st = (bid && S.stock[bid]) || {};
-  $('stockTable').innerHTML = '<tr><th>چیز</th><th>اسٹاک (مقدار)</th><th>روز کی فروخت</th><th>حالت</th></tr>' + items.map(function(it){
-    var e = st[it.id] || {qty:0, sale:0};
-    var low = e.sale>0 && e.qty <= e.sale*2;
-    return '<tr><td><b>'+esc(it.ur||it.name)+'</b><div class="small">'+esc(it.name)+' · '+esc(it.unit)+'</div></td>' +
-      '<td><input type="number" min="0" step="0.25" style="width:6.5rem" value="'+(e.qty||'')+'" placeholder="0" onchange="setStock(\''+it.id+'\',\'qty\',this.value)" /></td>' +
-      '<td><input type="number" min="0" step="0.25" style="width:6.5rem" value="'+(e.sale||'')+'" placeholder="0" onchange="setStock(\''+it.id+'\',\'sale\',this.value)" /></td>' +
-      '<td>'+(low ? '<span class="chip chip-bad">ختم ہونے والا</span>' : '<span class="chip chip-done">ٹھیک ہے</span>')+'</td></tr>';
-  }).join('');
+  var filterF=($('stockFilter')?$('stockFilter').value:'')||'all';
+  var sortF=($('stockSort')?$('stockSort').value:'')||'kitchen';
+  var items = (q ? searchItems(q) : S.items.slice()).filter(function(it){return !it.archived;});
+  items=items.filter(function(it){
+    if(filterF==='all') return true;
+    var st=stockStatus(bid,it.id);
+    if(filterF==='stale') return st.stale;
+    return st.state===filterF;
+  });
+  function tileHTML(it){
+    var st=stockStatus(bid,it.id); var step=stockStep(it);
+    return '<div class="stock-tile st-'+st.state+(st.stale?' st-stale':'')+'">'+
+      '<div style="font-weight:800;font-size:1.05rem">'+esc(it.ur||it.name)+' <span class="small">'+esc(it.name)+'</span></div>'+
+      '<div class="small">'+esc(kitchenUr(it.kitchen))+' · '+esc(catName(it.category))+' · کم کی حد: '+qtyFmt(st.threshold)+' '+esc(it.unit)+'</div>'+
+      '<div>'+stockChip(st)+'</div>'+
+      '<div class="big-stepper"><button onclick="chStock(\''+it.id+'\',-'+step+')" aria-label="کم کریں">−</button>'+
+      '<input type="number" min="0" step="0.25" value="'+(st.entry?st.qty:'')+'" placeholder="0" onchange="setStock(\''+it.id+'\',\'qty\',this.value)" aria-label="بچی مقدار" />'+
+      '<button onclick="chStock(\''+it.id+'\','+step+')" aria-label="بڑھائیں">+</button><span class="small">'+esc(it.unit)+' بچا ہے</span></div>'+
+      '<div class="flex"><button class="btn btn-danger btn-sm" onclick="markFinished(\''+it.id+'\')">ختم ہو گیا (0)</button>'+
+      '<span class="small">روز فروخت: <input type="number" min="0" step="0.25" style="width:4.6rem" value="'+(st.sale||'')+'" placeholder="0" onchange="setStock(\''+it.id+'\',\'sale\',this.value)" aria-label="روز کی فروخت" /></span></div>'+
+      '<div class="small">آخری تازہ کاری: '+fmtAgo(st.updatedAt)+(st.entry&&st.entry.updatedBy?' · '+esc(st.entry.updatedBy):'')+'</div></div>';
+  }
+  var h='';
+  if(sortF==='kitchen'){
+    kitchenList(true).forEach(function(k){
+      var list=items.filter(function(it){return it.kitchen===k.id;});
+      if(!list.length) return;
+      h+='<div class="cat-head"><h3>'+esc(kitchenUr(k.id))+'</h3><span>'+list.length+' چیزیں</span></div><div class="stock-grid">'+list.map(tileHTML).join('')+'</div>';
+    });
+    var orphan=items.filter(function(it){return !kitchenById(it.kitchen);});
+    if(orphan.length) h+='<div class="stock-grid mt">'+orphan.map(tileHTML).join('')+'</div>';
+  }else{
+    var rank={finished:0,low:1,unknown:2,ok:3};
+    items.sort(function(a,b){
+      var sa=stockStatus(bid,a.id),sb=stockStatus(bid,b.id);
+      if(sortF==='name') return String(a.ur||a.name).localeCompare(String(b.ur||b.name));
+      if(sortF==='qty') return sa.qty-sb.qty;
+      return rank[sa.state]-rank[sb.state]||sa.qty-sb.qty;
+    });
+    h='<div class="stock-grid">'+items.map(tileHTML).join('')+'</div>';
+  }
+  $('stockTiles').innerHTML=h||'<div class="empty">اس تلاش/حالت میں کوئی چیز نہیں ملی۔</div>';
   renderWasteReport();
   renderWasteList();
 }
+function touchStock(bid,itemId){
+  if(!S.stock[bid]) S.stock[bid]={};
+  if(!S.stock[bid][itemId]) S.stock[bid][itemId]={qty:0,sale:0};
+  var b=branchById(bid);
+  S.stock[bid][itemId].updatedAt=Date.now();
+  S.stock[bid][itemId].updatedBy=isOwner()?'مالک':(b?b.name:'بیکری');
+  return S.stock[bid][itemId];
+}
 function setStock(itemId, field, v){
   var bid = stockBranchId(); if(!bid) return;
-  if(!S.stock[bid]) S.stock[bid] = {};
-  if(!S.stock[bid][itemId]) S.stock[bid][itemId] = {qty:0, sale:0};
-  S.stock[bid][itemId][field] = Math.max(0, +v||0);
+  var e=touchStock(bid,itemId);
+  e[field] = Math.max(0, +v||0);
   persist(); renderStock(); updateBell();
+}
+function chStock(itemId,d){
+  var bid=stockBranchId(); if(!bid) return;
+  var e=touchStock(bid,itemId);
+  e.qty=Math.max(0,(+e.qty||0)+d);
+  persist(); renderStock(); updateBell();
+}
+function markFinished(itemId){
+  var bid=stockBranchId(); if(!bid) return;
+  var e=touchStock(bid,itemId); e.qty=0;
+  var it=itemById(itemId);
+  persist(); renderStock(); updateBell();
+  toast('🔴 '+(it?(it.ur||it.name):'')+' ختم نشان لگ گیا — فیکٹری اور کچن کو خبر ہو گئی ہے۔');
 }
 function addWastage(){
   var date = $('wstDate').value || todayStr();
@@ -2151,7 +3286,8 @@ var REP_TYPES_OWNER = [
   {id:'ledger', label:'حساب کتاب (بیان)'},
   {id:'wastage', label:'ضائع مال رپورٹ'},
   {id:'fines', label:'جرمانوں کی رپورٹ'},
-  {id:'stock', label:'اسٹاک رپورٹ'},
+  {id:'stock', label:'بچا ہوا مال رپورٹ'},
+  {id:'plan', label:'بنانے کا منصوبہ رپورٹ'},
   {id:'profit', label:'منافع رپورٹ'}
 ];
 var REP_TYPES_BAKERY = [
@@ -2310,18 +3446,36 @@ function buildReport(type, from, to, scope, branchPick){
     L.push('دیر سے دیے گئے آرڈر: ' + lateOrders.length);
   }
   else if(type==='stock'){
-    L.push(repHead('اسٹاک رپورٹ (موجودہ)', from, to));
+    L.push(repHead('بچا ہوا مال رپورٹ (موجودہ حالت)', from, to));
+    var c=stockCounts();
+    L.push('ختم ہو گیا: '+c.finished+' · ختم ہونے والا: '+c.low+' · پرانا اسٹاک: '+c.stale+' · موجود: '+c.ok);
     S.branches.forEach(function(b){
       if(scope && b.id!==scope) return;
+      if(b.active===false) return;
       L.push(''); L.push('=== ' + b.name + ' ===');
-      var st = S.stock[b.id] || {};
       var any = false;
       S.items.forEach(function(it){
-        var e = st[it.id]; if(!e || (!e.qty && !e.sale)) return; any = true;
-        var low = e.sale>0 && e.qty <= e.sale*2;
-        L.push('• ' + (it.ur||it.name) + ': اسٹاک ' + qtyFmt(e.qty) + ' ' + it.unit + ' — روز فروخت ' + qtyFmt(e.sale) + (low ? ' — ⚠️ ختم ہونے والا' : ''));
+        if(it.archived) return;
+        var st=stockStatus(b.id,it.id); if(!st.entry) return; any = true;
+        L.push('• ' + (it.ur||it.name) + ' ('+kitchenUr(it.kitchen)+'): بچا ' + qtyFmt(st.qty) + ' ' + it.unit + ' — حد ' + qtyFmt(st.threshold) + ' — ' + st.label + (st.stale?' — ⏰ پرانا اسٹاک':'') + ' — آخری تازہ کاری ' + fmtAgo(st.updatedAt));
       });
-      if(!any) L.push('اسٹاک نہیں لکھا گیا۔');
+      if(!any) L.push('بچا ہوا مال نہیں لکھا گیا۔');
+    });
+  }
+  else if(type==='plan'){
+    L.push(repHead('بنانے کا منصوبہ رپورٹ', from, to));
+    var plans=(S.plans||[]).filter(function(pl){return inRange(pl.date,from,to);}).sort(function(a,b){return a.date<b.date?-1:1;});
+    if(!plans.length) L.push('اس مدت میں کوئی پکا منصوبہ نہیں۔');
+    plans.forEach(function(pl){
+      L.push(''); L.push('=== '+fmtDate(pl.date)+' — '+kitchenUr(pl.kitchenId)+' ===');
+      Object.keys(pl.items||{}).forEach(function(k){ var it=itemById(k); var t=pl.items[k];
+        L.push('• '+(it?(it.ur||it.name):'حذف شدہ چیز')+': '+qtyFmt(t.qty)+' '+(it?it.unit:'')+' بنائیں (تجویز '+qtyFmt(t.suggested!=null?t.suggested:t.qty)+') — '+(t.state==='Tayyar'?'تیار ہے':t.state==='Banana Shuru'?'بن رہا ہے':'بنانا ہے')); });
+      L.push('پکا کیا: '+(pl.confirmedBy||'مالک')+' — '+fmtDateTime(pl.confirmedAt));
+    });
+    L.push(''); L.push('--- کل کے لیے حساب کی تجویز ---');
+    var tm=addDays(todayStr(),1);
+    computePlan(tm).forEach(function(r){
+      L.push('• '+(r.item.ur||r.item.name)+' ('+kitchenUr(r.kitchenId)+'): '+(r.group==='dont'?'نہ بنائیں — موجود '+qtyFmt(r.available)+' '+r.item.unit:qtyFmt(r.suggested)+' '+r.item.unit+' بنائیں'+(r.group==='caution'?' (احتیاط — ضائع مال زیادہ)':'')));
     });
   }
   else if(type==='profit'){
@@ -2349,6 +3503,189 @@ function downloadReport(){ downloadText(currentReportText, 'report-' + repType +
 function shareReportWA(){ openWA('', currentReportText); }
 
 /* ================= میری معلومات (بیکری) ================= */
+/* ================= اپنا چارٹ بنائیں ================= */
+var editingChartId=null;
+var CHART_METRICS={dispatch:'بھیجا گیا مال (قیمت)',production:'بنائی (منصوبے کی مقدار)',wastage:'ضائع مال (نقصان)',fines:'جرمانے',payments:'وصولی (ادائیگیاں)',stocklow:'ختم/کم اسٹاک کی گنتی'};
+function chartBucketKey(date,period){
+  if(period==='monthly') return date.slice(0,7);
+  if(period==='weekly'){ var d=new Date(date+'T12:00:00'); var dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow); return todayStr(d); }
+  return date;
+}
+function chartBucketLabel(key,period){
+  if(period==='monthly'){ var p=key.split('-'); return MONTHS_UR[+p[1]-1]+' '+p[0]; }
+  if(period==='weekly') return 'ہفتہ '+fmtDate(key);
+  var d=new Date(key+'T12:00:00'); return DAYS_UR[d.getDay()]+' '+d.getDate()+' '+MONTHS_UR[d.getMonth()];
+}
+function chartData(cfg){
+  var from=cfg.from||addDays(todayStr(),-29), to=cfg.to||todayStr();
+  if(from>to){ var tmp=from; from=to; to=tmp; }
+  var buckets={};
+  function add(date,val){ if(!date||date<from||date>to) return; var k=chartBucketKey(date,cfg.period); buckets[k]=(buckets[k]||0)+val; }
+  function itemOk(itemId){ if(cfg.itemId&&itemId!==cfg.itemId) return false; if(cfg.kitchenId){ var it=itemById(itemId); if(!it||it.kitchen!==cfg.kitchenId) return false; } return true; }
+  if(cfg.metric==='dispatch'){
+    S.dispatches.forEach(function(d){ if(cfg.branchId&&d.branchId!==cfg.branchId) return;
+      if(cfg.itemId||cfg.kitchenId){ var v=0; Object.keys(d.items||{}).forEach(function(k){ if(itemOk(k)) v+=rateOf(k,d)*(+d.items[k]||0); }); add(d.date,v); }
+      else add(d.date,dispatchValue(d)); });
+  }else if(cfg.metric==='production'){
+    (S.plans||[]).forEach(function(pl){ if(cfg.kitchenId&&pl.kitchenId!==cfg.kitchenId) return; if(cfg.branchId) return;
+      var v=0; Object.keys(pl.items||{}).forEach(function(k){ if(itemOk(k)) v+=+pl.items[k].qty||0; }); add(pl.date,v); });
+  }else if(cfg.metric==='wastage'){
+    S.wastage.forEach(function(w){ if(cfg.branchId&&w.branchId!==cfg.branchId) return; if(!itemOk(w.itemId)) return; add(w.date,wasteLoss(w)); });
+  }else if(cfg.metric==='fines'){
+    S.fines.forEach(function(f){ if(cfg.branchId&&f.branchId!==cfg.branchId) return; if(cfg.itemId||cfg.kitchenId) return; if(f.status==='pending') add(f.date,+f.amount||0); });
+  }else if(cfg.metric==='payments'){
+    S.payments.forEach(function(pay){ if(cfg.branchId&&pay.branchId!==cfg.branchId) return; if(cfg.itemId||cfg.kitchenId) return; add(pay.date,+pay.amount||0); });
+  }else if(cfg.metric==='stocklow'){
+    var branches=cfg.branchId?S.branches.filter(function(b){return b.id===cfg.branchId;}):activeBranches();
+    branches.forEach(function(b){ S.items.forEach(function(it){ if(it.archived||!itemOk(it.id)) return; var st=stockStatus(b.id,it.id);
+      if((st.state==='finished'||st.state==='low')&&st.updatedAt) add(todayStr(new Date(st.updatedAt)),1); }); });
+  }
+  /* خالی دن بھی دکھائیں تاکہ لکیر ٹوٹے نہیں (روز/ہفتہ/مہینہ) */
+  var keys=Object.keys(buckets).sort();
+  if(cfg.period==='daily'||cfg.period==='custom'){
+    var d=from,guard=0;
+    while(d<=to&&guard++<370){ var k=chartBucketKey(d,cfg.period); if(buckets[k]==null) buckets[k]=0; d=addDays(d,1); }
+    keys=Object.keys(buckets).sort();
+    if(keys.length>62) keys=keys.slice(keys.length-62);
+  }else if(cfg.period==='weekly'||cfg.period==='monthly'){
+    var d2=from,guard2=0;
+    while(d2<=to&&guard2++<400){ var k2=chartBucketKey(d2,cfg.period); if(buckets[k2]==null) buckets[k2]=0; d2=addDays(d2,cfg.period==='weekly'?7:28); }
+    keys=Object.keys(buckets).sort();
+  }
+  return keys.map(function(k){ return {key:k,label:chartBucketLabel(k,cfg.period),value:Math.round(buckets[k]*100)/100}; });
+}
+function chartSVG(cfg,data){
+  if(!data.length||data.every(function(d){return !d.value;})) return '<div class="empty">اس وقت میں کوئی عدد نہیں — تاریخیں یا قسم بدل کر دیکھیں۔</div>';
+  var W=720,H=260,padB=54,padT=26,padX=34;
+  var max=Math.max.apply(null,data.map(function(d){return d.value;}))||1;
+  var innerW=W-padX*2, innerH=H-padB-padT;
+  var step=innerW/Math.max(1,data.length);
+  var money=['dispatch','wastage','fines','payments'].indexOf(cfg.metric)>=0;
+  function valTxt(v){ return money?rs(v):qtyFmt(v); }
+  var parts=['<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(cfg.name||CHART_METRICS[cfg.metric]||'چارٹ')+'">'];
+  parts.push('<line x1="'+padX+'" y1="'+(padT+innerH)+'" x2="'+(W-padX)+'" y2="'+(padT+innerH)+'" stroke="currentColor" opacity="0.35"/>');
+  if(cfg.chartType==='line'&&data.length>1){
+    var pts=data.map(function(d,i){ var x=padX+step*(i+0.5); var y=padT+innerH-(d.value/max)*innerH; return x+','+y; }).join(' ');
+    parts.push('<polyline points="'+pts+'" fill="none" stroke="#c07f2e" stroke-width="3" stroke-linejoin="round"/>');
+    data.forEach(function(d,i){ var x=padX+step*(i+0.5); var y=padT+innerH-(d.value/max)*innerH;
+      parts.push('<circle cx="'+x+'" cy="'+y+'" r="4" fill="#6d1420"><title>'+esc(d.label)+': '+esc(valTxt(d.value))+'</title></circle>');
+      if(data.length<=14||i%Math.ceil(data.length/14)===0) parts.push('<text x="'+x+'" y="'+(y-9)+'" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">'+esc(money?Math.round(d.value).toLocaleString('en-PK'):qtyFmt(d.value))+'</text>');
+    });
+  }else{
+    var bw=Math.min(46,step*0.62);
+    data.forEach(function(d,i){ var x=padX+step*(i+0.5)-bw/2; var bh=(d.value/max)*innerH; var y=padT+innerH-bh;
+      parts.push('<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,bh)+'" rx="5" fill="#c07f2e"><title>'+esc(d.label)+': '+esc(valTxt(d.value))+'</title></rect>');
+      if(data.length<=14||i%Math.ceil(data.length/14)===0) parts.push('<text x="'+(x+bw/2)+'" y="'+(y-6)+'" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">'+esc(money?Math.round(d.value).toLocaleString('en-PK'):qtyFmt(d.value))+'</text>');
+    });
+  }
+  data.forEach(function(d,i){
+    if(data.length>10&&i%Math.ceil(data.length/10)!==0) return;
+    var x=padX+step*(i+0.5);
+    parts.push('<text x="'+x+'" y="'+(H-30)+'" text-anchor="middle" font-size="11.5" fill="currentColor" opacity="0.75">'+esc(d.label)+'</text>');
+  });
+  parts.push('</svg>');
+  var total=data.reduce(function(a,d){return a+d.value;},0);
+  return '<div class="chart-box">'+parts.join('')+'</div><div class="small">کل: <b>'+esc(valTxt(total))+'</b> · سب سے زیادہ: <b>'+esc(valTxt(max))+'</b></div>';
+}
+function chartCfgFromForm(){
+  return {name:$('chName').value.trim(),metric:$('chMetric').value,period:$('chPeriod').value,chartType:$('chType').value,
+    from:$('chFrom').value||addDays(todayStr(),-29),to:$('chTo').value||todayStr(),
+    branchId:$('chBranch').value||'',kitchenId:$('chKitchen').value||'',itemId:$('chItem').value||''};
+}
+function renderChartPreview(){
+  var cfg=chartCfgFromForm();
+  $('chartPreview').innerHTML='<b>'+esc(cfg.name||'چارٹ کی جھلک')+'</b> <span class="small">'+esc(CHART_METRICS[cfg.metric]||'')+'</span>'+chartSVG(cfg,chartData(cfg));
+}
+function renderCharts(){
+  if(!$('chFrom').value) $('chFrom').value=addDays(todayStr(),-29);
+  if(!$('chTo').value) $('chTo').value=todayStr();
+  var cb=$('chBranch'),curB=cb.value;
+  cb.innerHTML='<option value="">سب بیکریاں</option>'+activeBranches().map(function(b){return '<option value="'+b.id+'">'+esc(b.name)+'</option>';}).join('');
+  if(curB) cb.value=curB;
+  var ck=$('chKitchen'),curK=ck.value;
+  ck.innerHTML='<option value="">سب کچن</option>'+kitchenList().map(function(k){return '<option value="'+esc(k.id)+'">'+esc(kitchenUr(k.id))+'</option>';}).join('');
+  if(curK) ck.value=curK;
+  var ci=$('chItem'),curI=ci.value;
+  ci.innerHTML='<option value="">سب چیزیں</option>'+S.items.filter(function(it){return !it.archived;}).map(function(it){return '<option value="'+it.id+'">'+esc(it.ur||it.name)+'</option>';}).join('');
+  if(curI) ci.value=curI;
+  renderChartPreview();
+  renderChartList();
+}
+function saveChart(){
+  var cfg=chartCfgFromForm();
+  if(!cfg.name){ toast('چارٹ کا نام لکھیں — مثلاً: مہینے کا ضائع مال'); return; }
+  if(editingChartId){
+    var ch=(S.customCharts||[]).find(function(x){return x.id===editingChartId;});
+    if(ch){ Object.assign(ch,cfg); ch.updatedAt=Date.now(); }
+    editingChartId=null; $('chartFormTitle').textContent='نیا چارٹ بنائیں';
+    persist(); renderCharts(); toast('چارٹ بدل گیا ✓');
+  }else{
+    cfg.id=uid('chart'); cfg.pinned=false; cfg.createdAt=Date.now();
+    S.customCharts.push(cfg);
+    persist(); renderCharts(); toast('چارٹ محفوظ ہو گیا ✓ نیچے فہرست میں ہے۔');
+  }
+}
+function clearChartForm(){
+  editingChartId=null; $('chartFormTitle').textContent='نیا چارٹ بنائیں';
+  $('chName').value=''; $('chMetric').value='dispatch'; $('chPeriod').value='daily'; $('chType').value='bar';
+  $('chFrom').value=addDays(todayStr(),-29); $('chTo').value=todayStr();
+  $('chBranch').value=''; $('chKitchen').value=''; $('chItem').value='';
+  renderChartPreview();
+}
+function editChart(id){
+  var ch=(S.customCharts||[]).find(function(x){return x.id===id;}); if(!ch) return;
+  editingChartId=id; $('chartFormTitle').textContent='چارٹ بدلیں — '+ch.name;
+  $('chName').value=ch.name||''; $('chMetric').value=ch.metric; $('chPeriod').value=ch.period; $('chType').value=ch.chartType;
+  $('chFrom').value=ch.from||''; $('chTo').value=ch.to||'';
+  renderCharts();
+  $('chBranch').value=ch.branchId||''; $('chKitchen').value=ch.kitchenId||''; $('chItem').value=ch.itemId||'';
+  renderChartPreview();
+  window.scrollTo(0,0);
+  toast('چارٹ تبدیلی کے لیے کھل گیا — بدل کر ”چارٹ محفوظ کریں“ دبائیں۔');
+}
+function deleteChart(id){
+  var ch=(S.customCharts||[]).find(function(x){return x.id===id;}); if(!ch) return;
+  var backup=cloneObj(ch); var idx=S.customCharts.indexOf(ch);
+  askConfirm('چارٹ حذف کریں؟','”'+ch.name+'“ چارٹ حذف ہو جائے گا۔ اصل حساب اور ریکارڈ کو کچھ نہیں ہوگا۔','پکا، حذف کریں',function(){
+    S.customCharts=S.customCharts.filter(function(x){return x.id!==id;});
+    if(editingChartId===id) clearChartForm();
+    persist(); renderChartList();
+    offerUndo('چارٹ حذف ہو گیا — '+backup.name,function(){ S.customCharts.splice(Math.min(idx,S.customCharts.length),0,backup); persist(); renderChartList(); });
+    toast('چارٹ حذف ہو گیا۔');
+  });
+}
+function togglePinChart(id){
+  var ch=(S.customCharts||[]).find(function(x){return x.id===id;}); if(!ch) return;
+  ch.pinned=!ch.pinned; persist(); renderChartList();
+  toast(ch.pinned?'چارٹ ڈیش بورڈ پر لگ گیا ✓':'چارٹ ڈیش بورڈ سے ہٹ گیا۔');
+}
+function renderChartList(){
+  var box=$('chartList'); if(!box) return;
+  var q=($('chartSearch')?$('chartSearch').value:'')||'';
+  var sortF=$('chartSort')?$('chartSort').value:'new';
+  var list=(S.customCharts||[]).filter(function(ch){return !q||textMatches(q,ch.name+' '+(CHART_METRICS[ch.metric]||''));});
+  list.sort(function(a,b){
+    if(sortF==='name') return String(a.name).localeCompare(String(b.name));
+    if(sortF==='pinned') return (b.pinned?1:0)-(a.pinned?1:0)||(b.createdAt||0)-(a.createdAt||0);
+    return (b.createdAt||0)-(a.createdAt||0);
+  });
+  box.innerHTML=list.length?list.map(function(ch){
+    var b=ch.branchId?branchById(ch.branchId):null; var it=ch.itemId?itemById(ch.itemId):null;
+    return '<div class="card" style="box-shadow:none;margin-bottom:.8rem"><div class="flex" style="justify-content:space-between"><h3>'+esc(ch.name)+(ch.pinned?' <span class="chip chip-confirmed">📌 ڈیش بورڈ پر ہے</span>':'')+'</h3>'+
+      '<span class="flex"><button class="btn btn-sm" onclick="togglePinChart(\''+ch.id+'\')">'+(ch.pinned?'ڈیش بورڈ سے ہٹائیں':'📌 ڈیش بورڈ پر لگائیں')+'</button>'+
+      '<button class="btn btn-sm" onclick="editChart(\''+ch.id+'\')">بدلیں ✏️</button><button class="btn btn-sm" onclick="deleteChart(\''+ch.id+'\')">حذف</button></span></div>'+
+      '<div class="card-sub">'+esc(CHART_METRICS[ch.metric]||ch.metric)+' · '+(ch.period==='daily'?'روز وار':ch.period==='weekly'?'ہفتہ وار':ch.period==='monthly'?'مہینہ وار':'اپنی تاریخیں')+' · '+fmtDate(ch.from)+' تا '+fmtDate(ch.to)+(b?' · '+esc(b.name):'')+(ch.kitchenId?' · '+esc(kitchenUr(ch.kitchenId)):'')+(it?' · '+esc(it.ur||it.name):'')+'</div>'+
+      chartSVG(ch,chartData(ch))+'</div>';
+  }).join(''):'<div class="empty">ابھی کوئی محفوظ چارٹ نہیں — اوپر نام لکھ کر پہلا چارٹ بنائیں۔</div>';
+}
+function renderPinnedCharts(){
+  var box=$('dashPinnedCharts'); if(!box) return;
+  var pinned=(S.customCharts||[]).filter(function(ch){return ch.pinned;});
+  box.innerHTML=pinned.length?'<div class="grid two-col mt">'+pinned.map(function(ch){
+    return '<div class="card"><h3>📌 '+esc(ch.name)+'</h3><div class="card-sub">'+esc(CHART_METRICS[ch.metric]||'')+'</div>'+chartSVG(ch,chartData(ch))+'<div class="flex mt"><button class="btn btn-sm" onclick="go(\'charts\')">چارٹ بدلیں</button></div></div>';
+  }).join('')+'</div>':'';
+}
+
 function renderProfile(){
   var b = branchById(myBranchId());
   if(!b){ $('profileBody').innerHTML = '<div class="empty">بیکری نہیں ملی۔</div>'; return; }
@@ -2368,6 +3705,7 @@ function changeOwnCode(){
   if(sha256hex(oldC) !== String(b.codeHash||'')){ toast('پرانا کوڈ غلط ہے — دوبارہ لکھیں۔'); return; }
   if(!/^\d{5}$/.test(newC)){ toast('نیا کوڈ پورے 5 ہندسوں کا لکھیں۔'); return; }
   if(sha256hex(newC) === String(S.settings.ownerCodeHash||'')){ toast('یہ کوڈ مالک کا ہے — الگ کوڈ لکھیں۔'); return; }
+  if(isWeakCode(newC)){ toast(weakCodeMsg()); return; }
   b.codeHash = sha256hex(newC);
   persist();
   $('oldCodeInput').value = ''; $('newCodeInput').value = '';
@@ -2380,7 +3718,7 @@ function changeOwnCode(){
    اصول: ڈیٹا اور ایپ الگ ہیں۔ ایپ کا نیا ورژن پرانا ڈیٹا کبھی نہیں مٹاتا۔
    پرانے ریکارڈ میں کوئی نئی چیز کم ہو تو وہ خود ایک محفوظ ڈیفالٹ سے بھر جاتی ہے؛
    کوئی پرانی چیز یا ریکارڈ کبھی حذف نہیں ہوتا۔ نئی سہولت ہمیشہ اضافہ ہوتی ہے۔ */
-var SCHEMA_VERSION = 3;
+var SCHEMA_VERSION = 5;
 function ensureSchema(){
   var changed = false;
   function fill(obj, key, val){ if(obj[key]===undefined || obj[key]===null){ obj[key] = val; changed = true; } }
@@ -2388,6 +3726,7 @@ function ensureSchema(){
   fill(S.settings, 'fineLate', 300); fill(S.settings, 'fineMissed', 300);
   fill(S.settings, 'lateFineEnabled', true); fill(S.settings, 'factoryPhone', '');
   fill(S.settings, 'ownerCodeHash', '');
+  fill(S.settings, 'lockEnforced', false);
   if(!Array.isArray(S.fines)){ S.fines = []; changed = true; }
   if(!Array.isArray(S.expenses)){ S.expenses = []; changed = true; }
   if(!Array.isArray(S.payments)){ S.payments = []; changed = true; }
@@ -2396,10 +3735,19 @@ function ensureSchema(){
   if(!S.stock || typeof S.stock!=='object'){ S.stock = {}; changed = true; }
   if(!S.prod || typeof S.prod!=='object'){ S.prod = {}; changed = true; }
   if(!S.standing || typeof S.standing!=='object'){ S.standing = {}; changed = true; }
+  if(!Array.isArray(S.plans)){ S.plans = []; changed = true; }
+  if(!Array.isArray(S.kitchens) || !S.kitchens.length){ S.kitchens = defaultKitchens(); changed = true; }
+  if(!Array.isArray(S.itemCats) || !S.itemCats.length){ S.itemCats = defaultCats(); changed = true; }
+  if(!Array.isArray(S.units) || !S.units.length){ S.units = defaultUnits(); changed = true; }
+  if(!Array.isArray(S.customCharts)){ S.customCharts = []; changed = true; }
+  if(!S.settings.calc || typeof S.settings.calc!=='object'){ S.settings.calc = defaultCalc(); changed = true; }
+  else { var dc=defaultCalc(); Object.keys(dc).forEach(function(k){ if(S.settings.calc[k]===undefined){ S.settings.calc[k]=dc[k]; changed=true; } }); }
+  S.items.forEach(function(it){ fill(it,'lowThreshold',0); fill(it,'batchSize',0); fill(it,'archived',false); fill(it,'category',''); });
   S.branches.forEach(function(b, i){
+    if(b._stub) return; /* لاک اسکرین کی نام والی فہرست — اس میں کچھ نہ بھریں، اصل دستاویز محفوظ رہے */
     if(b.code){ b.codeHash = sha256hex(String(b.code)); delete b.code; changed = true; }
-    if(!b.codeHash){ b.codeHash = sha256hex(String(10000 + ((i+3)*7919)%89999)); changed = true; }
-    fill(b, 'ownerName', ''); fill(b, 'phone', ''); fill(b, 'area', ''); fill(b, 'creditLimit', 50000);
+    if(!b.codeHash && !lockEnforced()){ b.codeHash = sha256hex(String(10000 + ((i+3)*7919)%89999)); changed = true; }
+    fill(b, 'ownerName', ''); fill(b, 'phone', ''); fill(b, 'area', ''); fill(b, 'creditLimit', 50000); fill(b, 'active', true); fill(b, 'note', '');
   });
   S.orders.forEach(function(o){ fill(o, 'late', false); fill(o, 'note', ''); fill(o, 'type', 'daily'); });
   S.fines.forEach(function(f){ fill(f, 'status', 'pending'); fill(f, 'note', ''); fill(f, 'orderId', null); });
@@ -2419,20 +3767,41 @@ function fillSettingsForm(){
   var sb = $('standingBranch'); var cur = sb.value;
   sb.innerHTML = S.branches.map(function(b){ return '<option value="'+b.id+'">'+esc(b.name)+'</option>'; }).join('');
   if(cur && branchById(cur)) sb.value = cur;
-  $('newItemKitchen').innerHTML = KITCHENS.map(function(k){ return '<option value="'+esc(k)+'">'+esc(KITCHEN_UR[k]||k)+'</option>'; }).join('');
+  $('newItemKitchen').innerHTML = kitchenList().map(function(k){ return '<option value="'+esc(k.id)+'">'+esc(kitchenUr(k.id))+'</option>'; }).join('');
+  $('newItemCat').innerHTML = (S.itemCats||[]).filter(function(c){return c.active!==false;}).map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'; }).join('');
+  var nu=$('newItemUnit'); var curU=nu.value;
+  nu.innerHTML=(S.units||[]).filter(function(u){return u.active!==false;}).map(function(u){return '<option value="'+esc(u.id)+'">'+esc(u.id)+' ('+esc(u.ur||u.name)+')</option>';}).join('');
+  if(curU) nu.value=curU;
+  var cfg=calcCfg();
+  $('calcAvgDays').value=cfg.avgDays; $('calcExtraPct').value=cfg.extraPct; $('calcWasteDays').value=cfg.wastageDays;
+  $('calcWastePct').value=cfg.wastagePct; $('calcStaleHours').value=cfg.staleHours;
 }
 function renderSettings(){
+  renderSecurity();
   renderBranchEditor();
   renderItemsTable();
   renderStandingEditor();
   renderExpCatEditor();
+  renderKitchenEditor();
+  renderCatEditor();
+  renderUnitEditor();
   renderSnapshotList();
+}
+function saveCalcSettings(){
+  S.settings.calc={
+    avgDays:Math.min(90,Math.max(7,+$('calcAvgDays').value||28)),
+    extraPct:Math.min(100,Math.max(0,+$('calcExtraPct').value||0)),
+    wastageDays:Math.min(90,Math.max(7,+$('calcWasteDays').value||30)),
+    wastagePct:Math.min(90,Math.max(1,+$('calcWastePct').value||10)),
+    staleHours:Math.min(168,Math.max(1,+$('calcStaleHours').value||24))
+  };
+  persist(); toast('بنانے کے حساب کی ترتیبات محفوظ ہو گئیں ✓ نیا حساب ”اگلا کیا بنائیں“ میں فوراً لگے گا۔');
 }
 function renderBranchEditor(){
   var q = ($('branchSearch') ? $('branchSearch').value : '') || '';
   var list = S.branches.filter(function(b){ return !q || textMatches(q, b.name + ' ' + (b.area||'') + ' ' + (b.phone||'')); });
   $('branchEditor').innerHTML = list.length ? list.map(function(b){
-    return '<div class="card" style="box-shadow:none;margin-bottom:.7rem"><h3 style="font-size:1.02rem">🏪 '+esc(b.name)+'</h3>' +
+    return '<div class="card" style="box-shadow:none;margin-bottom:.7rem"><h3 style="font-size:1.02rem">🏪 '+esc(b.name)+(b.active===false?' <span class="chip chip-grey">بند / محفوظ شدہ</span>':'')+'</h3>' +
       '<div class="field-row mt">' +
       '<div class="field"><label>بیکری کا نام</label><input type="text" id="br-name-'+b.id+'" value="'+esc(b.name)+'" /></div>' +
       '<div class="field"><label>مالک / رابطہ بندہ</label><input type="text" id="br-owner-'+b.id+'" value="'+esc(b.ownerName||'')+'" /></div>' +
@@ -2440,9 +3809,11 @@ function renderBranchEditor(){
       '<div class="field"><label>علاقہ</label><input type="text" id="br-area-'+b.id+'" value="'+esc(b.area||'')+'" /></div>' +
       '<div class="field"><label>ادھار کی حد (روپے)</label><input type="number" id="br-limit-'+b.id+'" min="0" value="'+(b.creditLimit||50000)+'" /></div>' +
       '<div class="field"><label>نیا خفیہ کوڈ — بدلنا ہو تو لکھیں (خالی چھوڑیں تو پرانا چلے گا)</label><input type="password" id="br-code-'+b.id+'" inputmode="numeric" maxlength="5" placeholder="•••••" autocomplete="off" /></div>' +
+      '<div class="field"><label>حالت</label><select id="br-active-'+b.id+'"><option value="1" '+(b.active!==false?'selected':'')+'>چالو ہے</option><option value="0" '+(b.active===false?'selected':'')+'>بند / محفوظ شدہ (اندر نہیں آ سکے گی)</option></select></div>' +
+      '<div class="field"><label>نوٹ (اپنے لیے)</label><input type="text" id="br-note-'+b.id+'" value="'+esc(b.note||'')+'" placeholder="مثلاً: ادھار صرف نقد" /></div>' +
       '</div><div class="flex mt">' +
       '<button class="btn btn-primary btn-sm" onclick="saveBranchRow(\''+b.id+'\')">محفوظ کریں</button>' +
-      '<button class="btn btn-sm" onclick="deleteBranch(\''+b.id+'\')">بیکری حذف کریں</button>' +
+      '<button class="btn btn-sm" onclick="deleteBranch(\''+b.id+'\')">'+(b.active===false?'ہمیشہ کے لیے حذف کریں':'بیکری بند / حذف کریں')+'</button>' +
       '</div></div>';
   }).join('') : '<div class="empty">کوئی بیکری نہیں ملی۔</div>';
 }
@@ -2457,21 +3828,33 @@ function saveBranchRow(id){
     var h = sha256hex(code);
     if(S.branches.some(function(x){ return x.id!==id && String(x.codeHash||'')===h; })){ toast('یہ کوڈ کسی اور بیکری کا ہے — الگ کوڈ لکھیں۔'); return; }
     if(h === String(S.settings.ownerCodeHash||'')){ toast('یہ کوڈ مالک کا ہے — بیکری کے لیے الگ کوڈ لکھیں۔'); return; }
+    if(isWeakCode(code)){ toast(weakCodeMsg()); return; }
     b.codeHash = h; codeChanged = true;
   }
   b.name = name; b.ownerName = $('br-owner-'+id).value.trim(); b.phone = $('br-phone-'+id).value.trim();
   b.area = $('br-area-'+id).value.trim(); b.creditLimit = Math.max(0, +$('br-limit-'+id).value||0);
+  b.active = $('br-active-'+id).value==='1'; b.note = $('br-note-'+id).value.trim();
   persist(); buildNav(); renderBranchEditor();
   toast(codeChanged ? 'بیکری کی معلومات اور نیا کوڈ محفوظ ہو گئے ✓ نیا کوڈ بیکری کو بتا دیں۔' : 'بیکری کی معلومات محفوظ ہو گئیں ✓');
 }
 function deleteBranch(id){
   var b = branchById(id); if(!b) return;
-  var hasData = S.orders.some(function(o){ return o.branchId===id; }) || S.dispatches.some(function(d){ return d.branchId===id; }) || S.payments.some(function(p){ return p.branchId===id; });
-  askConfirm('بیکری حذف کریں؟', hasData ? 'اس بیکری کے پرانے آرڈر اور حساب ریکارڈ میں رہیں گے (رپورٹوں میں نام دکھتا رہے گا)، لیکن یہ بیکری فہرست سے نکل جائے گی اور اندر نہیں آ سکے گی۔' : 'یہ بیکری فہرست سے نکل جائے گی۔', 'پکا، حذف کریں', function(){
+  var hasData = S.orders.some(function(o){ return o.branchId===id; }) || S.dispatches.some(function(d){ return d.branchId===id; }) || S.payments.some(function(p){ return p.branchId===id; }) || S.fines.some(function(f){ return f.branchId===id; });
+  if(hasData && b.active!==false){
+    askConfirm('بیکری بند (محفوظ) کریں؟', 'اس بیکری کا پرانا آرڈر اور حساب ریکارڈ میں ہے، اس لیے اسے مٹایا نہیں جائے گا — ”بند / محفوظ شدہ“ کر دیا جائے گا۔ وہ اندر نہیں آ سکے گی، روز کے حساب میں نہیں آئے گی، لیکن پرانی رپورٹوں میں اس کا نام اور حساب ویسے ہی دکھے گا۔ جب چاہیں حالت ”چالو“ کر کے واپس کھول سکتے ہیں۔', 'پکا، بند کر دیں', function(){
+      b.active=false; persist(); fillSettingsForm(); renderSettings(); buildNav();
+      offerUndo('بیکری بند ہو گئی — '+b.name,function(){ var b2=branchById(id); if(b2){ b2.active=true; persist(); fillSettingsForm(); renderSettings(); buildNav(); } });
+      toast('بیکری بند (محفوظ) ہو گئی — پرانا ریکارڈ سلامت ہے۔');
+    });
+    return;
+  }
+  askConfirm('بیکری ہمیشہ کے لیے حذف کریں؟', hasData ? 'یہ بیکری پہلے سے بند ہے۔ حذف کرنے سے اس کا نام فہرست سے نکل جائے گا؛ پرانے ریکارڈ میں نام کی جگہ خالی دکھ سکتا ہے۔ بہتر ہے بند ہی رہنے دیں۔' : 'اس بیکری کا کوئی ریکارڈ نہیں — یہ فہرست سے نکل جائے گی۔', 'پکا، حذف کریں', function(){
+    var backup=cloneObj(b); var idx=S.branches.indexOf(b); var standingBackup=cloneObj(S.standing[id]||null);
     S.branches = S.branches.filter(function(x){ return x.id!==id; });
     delete S.standing[id];
     persist(); fillSettingsForm(); renderSettings(); buildNav();
-    toast('بیکری حذف ہو گئی۔ پرانا ریکارڈ محفوظ ہے۔');
+    offerUndo('بیکری حذف ہو گئی — '+backup.name,function(){ S.branches.splice(Math.min(idx,S.branches.length),0,backup); if(standingBackup) S.standing[id]=standingBackup; persist(); fillSettingsForm(); renderSettings(); buildNav(); });
+    toast('بیکری حذف ہو گئی۔');
   });
 }
 function addBranch(){
@@ -2481,7 +3864,8 @@ function addBranch(){
   var newHash = sha256hex(code);
   if(S.branches.some(function(x){ return String(x.codeHash||'')===newHash; })){ toast('یہ کوڈ پہلے کسی اور بیکری کا ہے — الگ کوڈ لکھیں۔'); return; }
   if(newHash === String(S.settings.ownerCodeHash||'')){ toast('یہ کوڈ مالک کا ہے — الگ کوڈ لکھیں۔'); return; }
-  var b = {id:uid('b'), name:name, ownerName:'', phone:'', area:'', creditLimit:50000, codeHash:newHash};
+  if(isWeakCode(code)){ toast(weakCodeMsg()); return; }
+  var b = {id:uid('b'), name:name, ownerName:'', phone:'', area:'', creditLimit:50000, active:true, note:'', codeHash:newHash};
   S.branches.push(b);
   persist(); $('newBranchName').value=''; $('newBranchCode').value='';
   fillSettingsForm(); renderSettings(); buildNav();
@@ -2508,26 +3892,46 @@ function saveOwnerCode(){
   if(S.settings.ownerCodeHash && sha256hex(oldC) !== String(S.settings.ownerCodeHash)){ toast('پرانا کوڈ غلط ہے — دوبارہ لکھیں۔'); return; }
   if(!/^\d{5}$/.test(newC)){ toast('نیا کوڈ پورے 5 ہندسوں کا لکھیں۔'); return; }
   if(S.branches.some(function(b){ return String(b.codeHash||'')===sha256hex(newC); })){ toast('یہ کوڈ کسی بیکری کا ہے — مالک کے لیے الگ کوڈ لکھیں۔'); return; }
+  if(isWeakCode(newC)){ toast(weakCodeMsg()); return; }
   S.settings.ownerCodeHash = sha256hex(newC);
   persist(); $('ownerOldCode').value=''; $('ownerNewCode').value='';
   savedModal('مالک کا کوڈ بدل گیا ✓', 'اب اگلی بار اندر جاتے ہوئے نیا کوڈ لکھیں گے۔ یہ کوڈ کسی کو نہ بتائیں۔');
 }
 
 /* ---------- چیزیں اور قیمتیں ---------- */
+function itemHasHistory(id){
+  return S.orders.some(function(o){return (o.items||{})[id]!=null;}) ||
+    S.dispatches.some(function(d){return (d.items||{})[id]!=null;}) ||
+    S.wastage.some(function(w){return w.itemId===id;}) ||
+    (S.plans||[]).some(function(pl){return pl.items&&pl.items[id]!=null;});
+}
 function renderItemsTable(){
   var q = ($('itemSearch') ? $('itemSearch').value : '') || '';
-  var items = q ? searchItems(q) : S.items;
-  $('itemsTable').innerHTML = '<tr><th>نام (انگریزی)</th><th>اردو نام</th><th>رومن نام (تلاش)</th><th>کچن</th><th>اکائی</th><th class="num">قیمت</th><th>دستیاب؟</th><th></th></tr>' +
-    items.map(function(it){
-      return '<tr><td><input type="text" id="itm-name-'+it.id+'" value="'+esc(it.name)+'" style="min-width:8rem" /></td>' +
-        '<td><input type="text" id="itm-ur-'+it.id+'" value="'+esc(it.ur||'')+'" style="min-width:6rem" /></td>' +
-        '<td><input type="text" id="itm-roman-'+it.id+'" value="'+esc((it.aliases||[]).join(', '))+'" style="min-width:7rem" /></td>' +
-        '<td><select id="itm-kitchen-'+it.id+'">'+KITCHENS.map(function(k){ return '<option value="'+esc(k)+'" '+(it.kitchen===k?'selected':'')+'>'+esc(KITCHEN_UR[k]||k)+'</option>'; }).join('')+'</select></td>' +
-        '<td><select id="itm-unit-'+it.id+'">'+['kg','pcs','dozen','tray','pack'].map(function(u){ return '<option '+(it.unit===u?'selected':'')+'>'+u+'</option>'; }).join('')+'</select></td>' +
-        '<td class="num"><input type="number" id="itm-rate-'+it.id+'" min="0" value="'+it.rate+'" style="width:6rem" /></td>' +
-        '<td><select id="itm-avail-'+it.id+'"><option value="1" '+(it.available?'selected':'')+'>دستیاب ہے</option><option value="0" '+(!it.available?'selected':'')+'>دستیاب نہیں</option></select></td>' +
-        '<td><span class="flex"><button class="btn btn-sm btn-primary" onclick="saveItemRow(\''+it.id+'\')">محفوظ</button><button class="btn btn-sm" onclick="deleteItem(\''+it.id+'\')">حذف</button></span></td></tr>';
-    }).join('');
+  var sortF=$('itemSort')?$('itemSort').value:'kitchen';
+  var items = q ? searchItems(q) : S.items.slice();
+  items.sort(function(a,b){
+    if(sortF==='name') return String(a.ur||a.name).localeCompare(String(b.ur||b.name));
+    if(sortF==='rate') return (+b.rate||0)-(+a.rate||0);
+    if(sortF==='inactive') return ((a.available&&!a.archived)?1:0)-((b.available&&!b.archived)?1:0);
+    return kitchenUr(a.kitchen).localeCompare(kitchenUr(b.kitchen))||String(a.ur||a.name).localeCompare(String(b.ur||b.name));
+  });
+  $('itemsTable').innerHTML = items.length ? items.map(function(it){
+    return '<details class="editor-card"><summary>'+esc(it.ur||it.name)+' <span class="small">'+esc(it.name)+' · '+esc(kitchenUr(it.kitchen))+' · '+rs(it.rate)+' / '+esc(it.unit)+'</span> '+
+      (it.archived?'<span class="chip chip-grey">محفوظ شدہ (بند)</span>':it.available?'<span class="chip chip-done">چالو</span>':'<span class="chip chip-bad">آج دستیاب نہیں</span>')+'</summary>'+
+      '<div class="field-row mt">'+
+      '<div class="field"><label>نام (انگریزی)</label><input type="text" id="itm-name-'+it.id+'" value="'+esc(it.name)+'" /></div>'+
+      '<div class="field"><label>اردو نام</label><input type="text" id="itm-ur-'+it.id+'" value="'+esc(it.ur||'')+'" /></div>'+
+      '<div class="field"><label>رومن نام (تلاش کے لیے، کاما سے الگ)</label><input type="text" id="itm-roman-'+it.id+'" value="'+esc((it.aliases||[]).join(', '))+'" /></div>'+
+      '<div class="field"><label>کچن</label><select id="itm-kitchen-'+it.id+'">'+kitchenList(true).map(function(k){ return '<option value="'+esc(k.id)+'" '+(it.kitchen===k.id?'selected':'')+'>'+esc(kitchenUr(k.id))+(k.active===false?' (بند)':'')+'</option>'; }).join('')+'</select></div>'+
+      '<div class="field"><label>قسم</label><select id="itm-cat-'+it.id+'"><option value="">— کوئی نہیں —</option>'+(S.itemCats||[]).map(function(c){return '<option value="'+esc(c.id)+'" '+(it.category===c.id?'selected':'')+'>'+esc(c.name)+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>اکائی</label><select id="itm-unit-'+it.id+'">'+(S.units||[]).map(function(u){ return '<option value="'+esc(u.id)+'" '+(it.unit===u.id?'selected':'')+'>'+esc(u.id)+' ('+esc(u.ur||u.name)+')</option>'; }).join('')+'</select></div>'+
+      '<div class="field"><label>قیمت (روپے)</label><input type="number" id="itm-rate-'+it.id+'" min="0" value="'+it.rate+'" /></div>'+
+      '<div class="field"><label>کم کی حد (خالی/0 = خود کار)</label><input type="number" id="itm-low-'+it.id+'" min="0" step="0.25" value="'+(+it.lowThreshold||'')+'" placeholder="خود کار" /></div>'+
+      '<div class="field"><label>ایک بار میں کتنا بنتا ہے؟ (بیچ)</label><input type="number" id="itm-batch-'+it.id+'" min="0" step="0.25" value="'+(+it.batchSize||'')+'" placeholder="مثلاً: 5" /></div>'+
+      '<div class="field"><label>حالت</label><select id="itm-avail-'+it.id+'"><option value="1" '+(it.available&&!it.archived?'selected':'')+'>چالو — دستیاب ہے</option><option value="0" '+(!it.available&&!it.archived?'selected':'')+'>آج دستیاب نہیں (صرف ایڈوانس)</option><option value="archived" '+(it.archived?'selected':'')+'>بند / محفوظ شدہ</option></select></div>'+
+      '</div><div class="flex mt"><button class="btn btn-sm btn-primary" onclick="saveItemRow(\''+it.id+'\')">محفوظ کریں</button>'+
+      '<button class="btn btn-sm" onclick="deleteItem(\''+it.id+'\')">'+(it.archived?'ہمیشہ کے لیے حذف کریں':'حذف / بند کریں')+'</button></div></details>';
+  }).join('') : '<div class="empty">اس نام کی کوئی چیز نہیں ملی۔</div>';
 }
 function saveItemRow(id){
   var it = itemById(id); if(!it) return;
@@ -2536,26 +3940,173 @@ function saveItemRow(id){
   it.ur = $('itm-ur-'+id).value.trim();
   it.aliases = $('itm-roman-'+id).value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
   it.kitchen = $('itm-kitchen-'+id).value;
+  it.category = $('itm-cat-'+id).value;
   it.unit = $('itm-unit-'+id).value;
   it.rate = Math.max(0, +$('itm-rate-'+id).value||0);
-  it.available = $('itm-avail-'+id).value==='1';
-  persist(); toast('چیز محفوظ ہو گئی ✓ پرانے آرڈروں میں پرانی قیمت اور نام ویسے ہی رہیں گے۔');
+  it.lowThreshold = Math.max(0, +$('itm-low-'+id).value||0);
+  it.batchSize = Math.max(0, +$('itm-batch-'+id).value||0);
+  var av=$('itm-avail-'+id).value;
+  it.archived = av==='archived';
+  it.available = av==='1';
+  persist(); renderItemsTable(); toast('چیز محفوظ ہو گئی ✓ پرانے آرڈروں میں پرانی قیمت اور نام ویسے ہی رہیں گے۔');
 }
 function deleteItem(id){
   var it = itemById(id); if(!it) return;
-  askConfirm('چیز حذف کریں؟', '”'+it.name+'“ فہرست سے نکل جائے گی۔ پرانے آرڈروں اور حساب میں اس کا نام اور قیمت پہلے کی طرح دکھتے رہیں گے — پرانا ریکارڈ نہیں مٹے گا۔', 'پکا، حذف کریں', function(){
+  if(itemHasHistory(id) && !it.archived){
+    askConfirm('چیز بند (محفوظ) کریں؟', '”'+(it.ur||it.name)+'“ کے پرانے آرڈر اور حساب ریکارڈ میں ہیں، اس لیے اسے مٹایا نہیں جائے گا — ”بند / محفوظ شدہ“ کر دیا جائے گا۔ نئے آرڈر اور بنانے کے حساب میں نہیں آئے گی، لیکن پرانے ریکارڈ میں نام اور قیمت ویسے ہی دکھیں گے۔ جب چاہیں حالت ”چالو“ کر کے واپس کھول سکتے ہیں۔', 'پکا، بند کر دیں', function(){
+      it.archived=true; it.available=false; persist(); renderItemsTable();
+      offerUndo('چیز بند ہو گئی — '+(it.ur||it.name),function(){ var i2=itemById(id); if(i2){ i2.archived=false; i2.available=true; persist(); renderItemsTable(); } });
+      toast('چیز بند (محفوظ) ہو گئی — پرانا ریکارڈ سلامت ہے۔');
+    });
+    return;
+  }
+  askConfirm('چیز ہمیشہ کے لیے حذف کریں؟', itemHasHistory(id) ? 'یہ چیز پہلے سے بند ہے۔ حذف کرنے سے پرانے ریکارڈ میں اس کا نام پھر بھی دکھتا رہے گا (آرڈر کے ساتھ محفوظ ہے)، لیکن فہرست سے نکل جائے گی۔' : 'اس چیز کا کوئی پرانا ریکارڈ نہیں — یہ فہرست سے نکل جائے گی۔', 'پکا، حذف کریں', function(){
+    var backup=cloneObj(it); var idx=S.items.indexOf(it);
     S.items = S.items.filter(function(x){ return x.id!==id; });
-    persist(); renderItemsTable(); toast('چیز حذف ہو گئی — پرانا ریکارڈ محفوظ ہے۔');
+    persist(); renderItemsTable();
+    offerUndo('چیز حذف ہو گئی — '+(backup.ur||backup.name),function(){ S.items.splice(Math.min(idx,S.items.length),0,backup); persist(); renderItemsTable(); });
+    toast('چیز حذف ہو گئی۔');
   });
 }
 function addItem(){
   var name = $('newItemName').value.trim(); if(!name){ toast('نئی چیز کا نام لکھیں۔'); return; }
   var it = {id:uid('it'), name:name, ur:$('newItemUrdu').value.trim(), aliases:$('newItemRoman').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean),
-    kitchen:$('newItemKitchen').value, unit:$('newItemUnit').value, rate:Math.max(0, +$('newItemRate').value||0), available:true};
+    kitchen:$('newItemKitchen').value, category:$('newItemCat').value, unit:$('newItemUnit').value, rate:Math.max(0, +$('newItemRate').value||0),
+    lowThreshold:Math.max(0,+$('newItemLow').value||0), batchSize:Math.max(0,+$('newItemBatch').value||0), available:true, archived:false};
   S.items.push(it);
   persist();
-  $('newItemName').value=''; $('newItemUrdu').value=''; $('newItemRoman').value=''; $('newItemRate').value='';
-  renderItemsTable(); toast('نئی چیز شامل ہو گئی ✓');
+  $('newItemName').value=''; $('newItemUrdu').value=''; $('newItemRoman').value=''; $('newItemRate').value=''; $('newItemLow').value=''; $('newItemBatch').value='';
+  renderItemsTable(); toast('نئی چیز شامل ہو گئی ✓ اب بیکریاں اس کا آرڈر دے سکتی ہیں۔');
+}
+
+/* ---------- کچن: نئے / بدل / حذف / ترتیب ---------- */
+function renderKitchenEditor(){
+  var box=$('kitchenEditor'); if(!box) return;
+  var q=($('kitchenSearchSet')?$('kitchenSearchSet').value:'')||'';
+  var list=kitchenList(true).filter(function(k){return !q||textMatches(q,k.name+' '+(k.ur||''));});
+  box.innerHTML=list.length?list.map(function(k,idx){
+    var count=S.items.filter(function(it){return it.kitchen===k.id&&!it.archived;}).length;
+    return '<details class="editor-card"><summary><span class="k-badge" style="background:'+kitchenColor(k.id)+';color:#fff;border-radius:8px;padding:.1rem .6rem">'+esc(kitchenUr(k.id))+'</span> <span class="small">'+esc(k.name)+' · '+count+' چیزیں</span>'+(k.active===false?' <span class="chip chip-grey">بند</span>':'')+'</summary>'+
+      '<div class="field-row mt">'+
+      '<div class="field"><label>نام (انگریزی)</label><input type="text" id="kit-name-'+esc(k.id)+'" value="'+esc(k.name)+'" /></div>'+
+      '<div class="field"><label>اردو نام</label><input type="text" id="kit-ur-'+esc(k.id)+'" value="'+esc(k.ur||'')+'" /></div>'+
+      '<div class="field"><label>رنگ</label><input type="color" id="kit-color-'+esc(k.id)+'" value="'+esc(k.color||'#7a4a1e')+'" style="min-height:3rem;padding:.2rem" /></div>'+
+      '<div class="field"><label>حالت</label><select id="kit-active-'+esc(k.id)+'"><option value="1" '+(k.active!==false?'selected':'')+'>چالو ہے</option><option value="0" '+(k.active===false?'selected':'')+'>بند ہے</option></select></div>'+
+      '</div><div class="flex mt"><button class="btn btn-sm btn-primary" onclick="saveKitchenRow(\''+k.id.replace(/'/g,"\\'")+'\')">محفوظ کریں</button>'+
+      '<button class="btn btn-sm" onclick="moveKitchen(\''+k.id.replace(/'/g,"\\'")+'\',-1)">⬆ اوپر</button>'+
+      '<button class="btn btn-sm" onclick="moveKitchen(\''+k.id.replace(/'/g,"\\'")+'\',1)">⬇ نیچے</button>'+
+      '<button class="btn btn-sm" onclick="deleteKitchen(\''+k.id.replace(/'/g,"\\'")+'\')">حذف کریں</button></div></details>';
+  }).join(''):'<div class="empty">کوئی کچن نہیں ملا۔</div>';
+}
+function saveKitchenRow(id){
+  var k=(S.kitchens||[]).find(function(x){return x.id===id;}); if(!k) return;
+  var name=$('kit-name-'+id).value.trim(); if(!name){ toast('کچن کا نام لکھیں۔'); return; }
+  k.name=name; k.ur=$('kit-ur-'+id).value.trim()||name; k.color=$('kit-color-'+id).value; k.active=$('kit-active-'+id).value==='1';
+  persist(); renderKitchenEditor(); fillSettingsForm(); toast('کچن محفوظ ہو گیا ✓');
+}
+function moveKitchen(id,dir){
+  var list=kitchenList(true); var idx=list.findIndex(function(k){return k.id===id;});
+  var swap=idx+dir; if(idx<0||swap<0||swap>=list.length) return;
+  var a=list[idx],b=list[swap]; var t=a.order; a.order=b.order; b.order=t;
+  S.kitchens.sort(function(x,y){return (x.order||0)-(y.order||0);});
+  S.kitchens.forEach(function(k,i){k.order=i;});
+  persist(); renderKitchenEditor(); toast('کچن کی ترتیب بدل گئی ✓');
+}
+function deleteKitchen(id){
+  var k=(S.kitchens||[]).find(function(x){return x.id===id;}); if(!k) return;
+  var assigned=S.items.filter(function(it){return it.kitchen===id;});
+  if(assigned.length){
+    askConfirm('کچن حذف نہیں ہو سکتا ابھی','اس کچن میں '+assigned.length+' چیزیں ہیں۔ پہلے ترتیبات میں ان چیزوں کا کچن بدل کر دوسرے کچن میں ڈالیں، پھر یہ کچن حذف ہوگا۔ چاہیں تو ابھی اسے ”بند“ کر دیں — پرانا ریکارڈ نہیں مٹے گا۔','ٹھیک ہے، بند کر دیں',function(){
+      k.active=false; persist(); renderKitchenEditor(); fillSettingsForm();
+      offerUndo('کچن بند ہو گیا — '+kitchenUr(id),function(){ var k2=(S.kitchens||[]).find(function(x){return x.id===id;}); if(k2){k2.active=true;persist();renderKitchenEditor();fillSettingsForm();} });
+      toast('کچن بند ہو گیا — پرانا ریکارڈ سلامت ہے۔');
+    });
+    return;
+  }
+  askConfirm('کچن حذف کریں؟','”'+kitchenUr(id)+'“ کچن حذف ہو جائے گا۔ اس میں کوئی چیز نہیں، اس لیے ریکارڈ کو نقصان نہیں۔','پکا، حذف کریں',function(){
+    var backup=cloneObj(k); var idx=S.kitchens.indexOf(k);
+    S.kitchens=S.kitchens.filter(function(x){return x.id!==id;});
+    persist(); renderKitchenEditor(); fillSettingsForm();
+    offerUndo('کچن حذف ہو گیا — '+(backup.ur||backup.name),function(){ S.kitchens.splice(Math.min(idx,S.kitchens.length),0,backup); persist(); renderKitchenEditor(); fillSettingsForm(); });
+    toast('کچن حذف ہو گیا۔');
+  });
+}
+function addKitchen(){
+  var name=$('newKitchenName').value.trim(); if(!name){ toast('نئے کچن کا نام لکھیں۔'); return; }
+  if((S.kitchens||[]).some(function(k){return k.name.toLowerCase()===name.toLowerCase();})){ toast('اس نام کا کچن پہلے سے ہے۔'); return; }
+  S.kitchens.push({id:uid('kit'),name:name,ur:$('newKitchenUrdu').value.trim()||name,color:$('newKitchenColor').value||'#7a4a1e',order:S.kitchens.length,active:true});
+  persist(); $('newKitchenName').value=''; $('newKitchenUrdu').value='';
+  renderKitchenEditor(); fillSettingsForm();
+  savedModal('کچن شامل ہو گیا ✓','اب ترتیبات میں چیزوں کا کچن بدل کر اس نئے کچن میں ڈالیں، یا نئی چیز بناتے وقت یہ کچن چنیں۔ اس کا الگ بورڈ اور الگ بنانے کا منصوبہ خود بنے گا۔');
+}
+
+/* ---------- قسمیں اور اکائیاں ---------- */
+function renderCatEditor(){
+  var box=$('catEditor'); if(!box) return;
+  box.innerHTML=(S.itemCats||[]).map(function(c){
+    var count=S.items.filter(function(it){return it.category===c.id;}).length;
+    return '<div class="flex" style="border-bottom:1px dashed var(--line);padding:.35rem 0"><input type="text" id="cat-name-'+esc(c.id)+'" value="'+esc(c.name)+'" style="flex:1;min-width:140px" />'+
+      '<span class="small">'+count+' چیزیں</span>'+
+      '<button class="btn btn-sm btn-primary" onclick="saveCat(\''+c.id+'\')">محفوظ</button>'+
+      '<button class="btn btn-sm" onclick="deleteCat(\''+c.id+'\')">حذف</button></div>';
+  }).join('')||'<span class="small">کوئی قسم نہیں۔</span>';
+}
+function saveCat(id){
+  var c=(S.itemCats||[]).find(function(x){return x.id===id;}); if(!c) return;
+  var v=$('cat-name-'+id).value.trim(); if(!v){ toast('قسم کا نام لکھیں۔'); return; }
+  c.name=v; persist(); renderCatEditor(); fillSettingsForm(); toast('قسم محفوظ ہو گئی ✓');
+}
+function deleteCat(id){
+  var c=(S.itemCats||[]).find(function(x){return x.id===id;}); if(!c) return;
+  var count=S.items.filter(function(it){return it.category===id;}).length;
+  if(count){ toast('یہ قسم '+count+' چیزوں میں لگی ہے — پہلے ان چیزوں کی قسم بدل لیں، پھر حذف ہوگی۔'); return; }
+  askConfirm('قسم حذف کریں؟','”'+c.name+'“ قسم حذف ہو جائے گی۔','پکا، حذف کریں',function(){
+    var backup=cloneObj(c); var idx=S.itemCats.indexOf(c);
+    S.itemCats=S.itemCats.filter(function(x){return x.id!==id;});
+    persist(); renderCatEditor(); fillSettingsForm();
+    offerUndo('قسم حذف ہو گئی — '+backup.name,function(){ S.itemCats.splice(Math.min(idx,S.itemCats.length),0,backup); persist(); renderCatEditor(); fillSettingsForm(); });
+    toast('قسم حذف ہو گئی۔');
+  });
+}
+function addCat(){
+  var v=$('newCatName').value.trim(); if(!v){ toast('نئی قسم کا نام لکھیں۔'); return; }
+  if((S.itemCats||[]).some(function(c){return c.name===v;})){ toast('یہ قسم پہلے سے ہے۔'); return; }
+  S.itemCats.push({id:uid('cat'),name:v,active:true});
+  persist(); $('newCatName').value=''; renderCatEditor(); fillSettingsForm(); toast('قسم شامل ہو گئی ✓');
+}
+function renderUnitEditor(){
+  var box=$('unitEditor'); if(!box) return;
+  box.innerHTML=(S.units||[]).map(function(u){
+    var count=S.items.filter(function(it){return it.unit===u.id;}).length;
+    return '<div class="flex" style="border-bottom:1px dashed var(--line);padding:.35rem 0"><b class="num">'+esc(u.id)+'</b>'+
+      '<input type="text" id="unit-ur-'+esc(u.id)+'" value="'+esc(u.ur||'')+'" style="flex:1;min-width:120px" aria-label="اردو نام" />'+
+      '<span class="small">'+count+' چیزیں</span>'+
+      '<button class="btn btn-sm btn-primary" onclick="saveUnit(\''+u.id.replace(/'/g,"\\'")+'\')">محفوظ</button>'+
+      '<button class="btn btn-sm" onclick="deleteUnit(\''+u.id.replace(/'/g,"\\'")+'\')">حذف</button></div>';
+  }).join('')||'<span class="small">کوئی اکائی نہیں۔</span>';
+}
+function saveUnit(id){
+  var u=(S.units||[]).find(function(x){return x.id===id;}); if(!u) return;
+  u.ur=$('unit-ur-'+id).value.trim()||u.name; persist(); renderUnitEditor(); fillSettingsForm(); toast('اکائی محفوظ ہو گئی ✓');
+}
+function deleteUnit(id){
+  var u=(S.units||[]).find(function(x){return x.id===id;}); if(!u) return;
+  var count=S.items.filter(function(it){return it.unit===id;}).length;
+  if(count){ toast('یہ اکائی '+count+' چیزوں میں لگی ہے — پہلے ان چیزوں کی اکائی بدل لیں، پھر حذف ہوگی۔'); return; }
+  askConfirm('اکائی حذف کریں؟','”'+id+' ('+(u.ur||'')+')“ اکائی حذف ہو جائے گی۔','پکا، حذف کریں',function(){
+    var backup=cloneObj(u); var idx=S.units.indexOf(u);
+    S.units=S.units.filter(function(x){return x.id!==id;});
+    persist(); renderUnitEditor(); fillSettingsForm();
+    offerUndo('اکائی حذف ہو گئی — '+backup.id,function(){ S.units.splice(Math.min(idx,S.units.length),0,backup); persist(); renderUnitEditor(); fillSettingsForm(); });
+    toast('اکائی حذف ہو گئی۔');
+  });
+}
+function addUnit(){
+  var name=$('newUnitName').value.trim().toLowerCase(); if(!name){ toast('نئی اکائی کا انگریزی نام لکھیں — مثلاً: box'); return; }
+  if((S.units||[]).some(function(u){return u.id===name;})){ toast('یہ اکائی پہلے سے ہے۔'); return; }
+  S.units.push({id:name,name:name,ur:$('newUnitUrdu').value.trim()||name,active:true});
+  persist(); $('newUnitName').value=''; $('newUnitUrdu').value='';
+  renderUnitEditor(); fillSettingsForm(); toast('اکائی شامل ہو گئی ✓ اب چیزوں میں لگا سکتے ہیں۔');
 }
 
 /* ---------- پکے آرڈر ---------- */
@@ -2563,7 +4114,7 @@ function renderStandingEditor(){
   var sel = $('standingBranch'); if(!sel || !sel.options.length) { var e0 = $('standingEditor'); if(e0) e0.innerHTML = '<div class="empty">پہلے کوئی بیکری شامل کریں۔</div>'; return; }
   var bid = sel.value;
   var q = ($('standingSearch') ? $('standingSearch').value : '') || '';
-  var items = q ? searchItems(q) : S.items;
+  var items = (q ? searchItems(q) : S.items).filter(function(it){return !it.archived;});
   var s = S.standing[bid] || {};
   $('standingEditor').innerHTML = '<div class="table-wrap"><table><tr><th>چیز</th><th class="num">قیمت</th><th>روز کی مقدار</th></tr>' +
     items.map(function(it){ return '<tr><td><b>'+esc(it.ur||it.name)+'</b><div class="small">'+esc(it.name)+'</div></td><td class="num">'+rs(it.rate)+' / '+esc(it.unit)+'</td><td><input type="number" min="0" step="0.25" style="width:6.5rem" data-standing-item="'+it.id+'" value="'+(s[it.id]||'')+'" placeholder="0" /></td></tr>'; }).join('') + '</table></div>';
@@ -2721,7 +4272,7 @@ function refreshLockOptions(){
   var sel = $('lockWho'); if(!sel) return;
   var cur = sel.value;
   var opts = '<option value="owner">👤 مالک (فیکٹری)</option>';
-  S.branches.forEach(function(b){ opts += '<option value="'+b.id+'">🏪 '+esc(b.name)+'</option>'; });
+  S.branches.filter(function(b){return b.active!==false;}).forEach(function(b){ opts += '<option value="'+b.id+'">🏪 '+esc(b.name)+'</option>'; });
   sel.innerHTML = opts;
   if(cur && (cur==='owner' || branchById(cur))) sel.value = cur;
   $('lockFactoryName').textContent = S.settings.factoryName || DEFAULT_FACTORY;
@@ -2732,12 +4283,16 @@ function markLoaded(k){
   for(var i = 0; i < need.length; i++){ if(!bootFlags[need[i]]) return; }
   if(FB.bootDone) return;
   FB.bootDone = true;
-  lastSynced = buildSyncedRep();
+  /* ناموں کی فہرست پرانی ہو تو مالک کے پہلے داخلے پر تازہ لکھی جائے گی */
+  if(!lockEnforced()){
+    var computed = S.branches.filter(function(b){return b.active!==false;}).map(function(b){ return {id:b.id, name:b.name}; });
+    if(JSON.stringify(computed) !== JSON.stringify(S.branchList||[])) FB.settingsNeedsWrite = true;
+  }
+  resetBaseline();
   var bg = $('bootGate'); if(bg) bg.classList.remove('open');
   setSyncStatus();
   enrichItems();
   ensureSchema();
-  persist();
   if(!S.setupDone){ startWizard(); } else { showLock(); }
 }
 function applyArrColl(key, snap){
@@ -2745,49 +4300,101 @@ function applyArrColl(key, snap){
   snap.forEach(function(doc){ var d = doc.data(); d.id = doc.id; arr.push(d); });
   arr.sort(function(a, b){ return (a._ord||0) - (b._ord||0); });
   arr.forEach(function(d){ delete d._ord; });
+  if(key==='branches'){
+    /* کوڈ کا نشان اب خفیہ دستاویز سے آتا ہے — بیکری دستاویز میں نہ ہو تو پرانا نشان برقرار رکھیں */
+    var prev = {};
+    (S.branches||[]).forEach(function(b){ if(b.codeHash) prev[b.id] = b.codeHash; });
+    arr.forEach(function(d){ if(!d.codeHash && prev[d.id]) d.codeHash = prev[d.id]; });
+    if(lockEnforced() && arr.some(function(d){ return d.codeHash && !prev[d.id]; })) FB.bakeriesNeedScrub = true;
+  }
   var changed = JSON.stringify(arr) !== JSON.stringify(S[key]);
   S[key] = arr;
   if(key === 'items') enrichItems();
-  if(changed && FB.bootDone){ lastSynced = buildSyncedRep(); scheduleRefresh(); }
+  if(changed && FB.bootDone){ resetBaseline(); scheduleRefresh(); }
 }
 function applyMapColl(sKey, field, snap){
   var m = {};
   snap.forEach(function(doc){ m[doc.id] = (doc.data()||{})[field] || {}; });
   var changed = JSON.stringify(m) !== JSON.stringify(S[sKey]);
   S[sKey] = m;
-  if(changed && FB.bootDone){ lastSynced = buildSyncedRep(); scheduleRefresh(); }
+  if(changed && FB.bootDone){ resetBaseline(); scheduleRefresh(); }
 }
-/* ---------- لاک اسکرین سطح کا رابطہ: صرف فیکٹری نام/ترتیبات + بیکریوں کے نام و کوڈ نشان ----------
-   اس کے سوا کوئی کاروباری ریکارڈ لاگ اِن سے پہلے کسی فون پر نہیں آتا۔ */
+/* بندش نافذ ہونے کے بعد عوامی دستاویزات سے کوڈ کے نشان صاف کرنا (مالک کے داخلے پر ایک بار) */
+function maybeScrubHashes(){
+  if(!isOwner() || !lockEnforced() || FB.scrubDone || !FB.db) return;
+  FB.scrubDone = true;
+  var ops = [{c:'settings', id:'public', data: packSettingsDoc()}];
+  (S.branches||[]).forEach(function(b, i){
+    if(b._stub) return;
+    var d = cloneObj(b); delete d.codeHash; delete d._stub; d._ord = i;
+    ops.push({c:'bakeries', id:b.id, data:d});
+  });
+  writeChain = writeChain.then(function(){ return runOps(ops); }).catch(function(e){ if(window.console) console.warn(e); });
+}
+/* ---------- لاک اسکرین سطح کا رابطہ ----------
+   بندش نافذ ہو تو لاگ اِن سے پہلے صرف فیکٹری کی ترتیبات اور بیکریوں کے نام آتے ہیں —
+   کوڈ کا نشان یا کوئی کاروباری ریکارڈ کسی فون پر نہیں آتا۔
+   بندش نافذ نہ ہو تو آج کی طرح بیکریوں کی فہرست آتی ہے تاکہ موجودہ ایپ ویسے ہی چلے۔ */
+function startBakeriesBootListener(){
+  if(FB.bakeriesListenerStarted) return;
+  FB.bakeriesListenerStarted = true;
+  FB.db.collection('bakeries').onSnapshot(function(snap){ applyArrColl('branches', snap); markLoaded('bakeries'); },
+    function(e){ if(window.console) console.warn(e); markLoaded('bakeries'); });
+}
 function startBootListeners(){
   var db = FB.db;
   db.collection('settings').doc('public').onSnapshot(function(doc){
     if(doc.exists){
       var d = doc.data();
-      var changed = JSON.stringify(packSettingsDoc()) !== JSON.stringify(d);
+      var serverBranchList = Array.isArray(d.branchList) ? d.branchList : null;
+      if(!('branchList' in d) || !('lockEnforced' in d) || (+d.schemaVersion||0) < 5 || !('kitchens' in d) || (d.lockEnforced && d.ownerCodeHash))
+        FB.settingsNeedsWrite = true;
       S.expenseCats = Array.isArray(d.expenseCats) && d.expenseCats.length ? d.expenseCats : DEFAULT_EXP_CATS.slice();
+      if(Array.isArray(d.kitchens) && d.kitchens.length) S.kitchens = d.kitchens;
+      if(Array.isArray(d.itemCats) && d.itemCats.length) S.itemCats = d.itemCats;
+      if(Array.isArray(d.units) && d.units.length) S.units = d.units;
+      if(Array.isArray(d.customCharts)) S.customCharts = d.customCharts;
       S.seq = d.seq || 1000; S.demo = !!d.demo; S.setupDone = !!d.setupDone;
-      delete d.expenseCats; delete d.seq; delete d.demo; delete d.setupDone;
+      S.branchList = serverBranchList || S.branchList || [];
+      var prevOwnerHash = S.settings ? S.settings.ownerCodeHash : '';
+      delete d.expenseCats; delete d.seq; delete d.demo; delete d.setupDone; delete d.branchList; delete d.kitchens; delete d.itemCats; delete d.units; delete d.customCharts;
       S.settings = Object.assign(baseSettings(), d);
-      if(changed && FB.bootDone){ lastSynced = buildSyncedRep(); scheduleRefresh(); }
+      /* مالک اندر ہو تو اس کے کوڈ کا نشان خفیہ دستاویز سے آتا ہے — عوامی دستاویز کی تازہ کاری اسے نہ مٹائے */
+      if(session && isOwner() && prevOwnerHash && !S.settings.ownerCodeHash) S.settings.ownerCodeHash = prevOwnerHash;
+      if(lockEnforced() && !session){
+        S.settings.ownerCodeHash = '';
+        if(!FB.bakeriesListenerStarted && serverBranchList){
+          S.branches = serverBranchList.map(function(b){ return {id:b.id, name:b.name, _stub:true}; });
+        } else {
+          S.branches.forEach(function(b){ delete b.codeHash; });
+        }
+      }
+      if(!lockEnforced() && !FB.bakeriesListenerStarted) startBakeriesBootListener();
+      if(FB.bootDone){ resetBaseline(); scheduleRefresh(); }
+      if(session && isOwner() && FB.roleReady) maybeScrubHashes();
+      enforceSessionCheck();
     } else {
       S.setupDone = false;
+      if(!FB.bakeriesListenerStarted) startBakeriesBootListener();
     }
     markLoaded('settings');
+    if(lockEnforced() && S.branchList && S.branchList.length) markLoaded('bakeries');
   }, function(e){ if(window.console) console.warn(e); markLoaded('settings'); });
-  db.collection('bakeries').onSnapshot(function(snap){ applyArrColl('branches', snap); markLoaded('bakeries'); },
-    function(e){ if(window.console) console.warn(e); markLoaded('bakeries'); });
 }
 /* ---------- کردار کے حساب سے رابطہ (رازداری) ----------
-   مالک: سب کچھ۔ بیکری: صرف اپنی برانچ کے دستاویزات کی کوئری — دوسری بیکریوں کا
-   آرڈر/حساب/جرمانہ اس کے فون پر آتا ہی نہیں؛ خرچہ، کچن حالت اور نقلیں صرف مالک کے لیے۔ */
+   مالک: سب کچھ + فونوں کی درخواستیں + ریکارڈ + خفیہ کوڈ نشان۔
+   بیکری: صرف اپنی برانچ کا ریکارڈ — دوسری بیکریوں کا آرڈر/حساب/جرمانہ اس کے فون پر آتا ہی نہیں۔ */
 var roleFlags = {};
 function markRoleLoaded(k){
   roleFlags[k] = true;
-  var need = isOwner() ? ['items','orders','dispatches','payments','fines','expenses','wastage','stock','standing','prod','snapshots'] : ['items','orders','dispatches','payments','fines','wastage','stock','standing'];
+  var need = isOwner()
+    ? ['items','orders','dispatches','payments','fines','expenses','wastage','stock','standing','prod','plans','snapshots','branches','secrets','private','sessions','audit']
+    : ['items','orders','dispatches','payments','fines','wastage','stock','standing','ownBranch','ownSecret'];
   for(var i = 0; i < need.length; i++){ if(!roleFlags[need[i]]) return; }
   if(FB.roleReady) return;
   FB.roleReady = true;
+  ensureSchema();
+  maybeScrubHashes();
   if(session) doRefresh();
 }
 function teardownRoleListeners(){
@@ -2807,10 +4414,49 @@ function startRoleListeners(){
   }
   arrL('items');
   if(isOwner()){
-    ['orders','dispatches','payments','fines','expenses','wastage'].forEach(function(k){ arrL(k); });
+    arrL('branches');
+    ['orders','dispatches','payments','fines','expenses','wastage','plans'].forEach(function(k){ arrL(k); });
     FB.unsubs.push(db.collection('stock').onSnapshot(function(snap){ applyMapColl('stock', 'entries', snap); markRoleLoaded('stock'); }, function(e){ markRoleLoaded('stock'); }));
     FB.unsubs.push(db.collection('standing').onSnapshot(function(snap){ applyMapColl('standing', 'items', snap); markRoleLoaded('standing'); }, function(e){ markRoleLoaded('standing'); }));
     FB.unsubs.push(db.collection('prod').onSnapshot(function(snap){ applyMapColl('prod', 'states', snap); markRoleLoaded('prod'); }, function(e){ markRoleLoaded('prod'); }));
+    FB.unsubs.push(db.collection('branchSecrets').onSnapshot(function(snap){
+      if(snap.size>0) FB.migrationDone = true;
+      var changed = false;
+      snap.forEach(function(doc){
+        var b = branchById(doc.id);
+        var h = (doc.data()||{}).codeHash || '';
+        if(b && h && b.codeHash !== h){ b.codeHash = h; changed = true; }
+      });
+      if(changed && FB.bootDone){ resetBaseline(); scheduleRefresh(); }
+      markRoleLoaded('secrets');
+    }, function(e){ markRoleLoaded('secrets'); }));
+    FB.unsubs.push(db.collection('settings').doc('private').onSnapshot(function(doc){
+      if(doc.exists) FB.migrationDone = true;
+      if(doc.exists){
+        var h = (doc.data()||{}).ownerCodeHash || '';
+        if(h && S.settings.ownerCodeHash !== h){ S.settings.ownerCodeHash = h; resetBaseline(); }
+      }
+      markRoleLoaded('private');
+    }, function(e){ markRoleLoaded('private'); }));
+    FB.unsubs.push(db.collection('sessions').onSnapshot(function(snap){
+      var arr = [];
+      snap.forEach(function(doc){ var d = doc.data()||{}; d.uid = doc.id; arr.push(d); });
+      arr.sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); });
+      SESSIONS = arr;
+      markRoleLoaded('sessions');
+      if(session && isOwner()){
+        updateBell();
+        if(currentView==='settings') renderSecurity();
+        else if(currentView==='dashboard') scheduleRefresh();
+      }
+    }, function(e){ markRoleLoaded('sessions'); }));
+    FB.unsubs.push(db.collection('audit').orderBy('ts','desc').limit(50).onSnapshot(function(snap){
+      var arr = [];
+      snap.forEach(function(doc){ var d = doc.data()||{}; d._id = doc.id; arr.push(d); });
+      AUDIT_LOG = arr;
+      markRoleLoaded('audit');
+      if(session && isOwner() && currentView==='settings') renderSecurity();
+    }, function(e){ markRoleLoaded('audit'); }));
     FB.unsubs.push(db.collection('snapshots').onSnapshot(function(snap){
       var arr = [];
       snap.forEach(function(doc){ var d = doc.data(); d._docId = doc.id; arr.push(d); });
@@ -2825,16 +4471,35 @@ function startRoleListeners(){
   } else {
     var bid = myBranchId(); if(!bid) return;
     ['orders','dispatches','payments','fines','wastage'].forEach(function(k){ arrL(k, db.collection(ARR_COLLS[k]).where('branchId', '==', bid)); });
+    FB.unsubs.push(db.collection('bakeries').doc(bid).onSnapshot(function(doc){
+      if(doc.exists){
+        var d = doc.data()||{}; d.id = doc.id; delete d._ord;
+        var idx = S.branches.findIndex(function(b){ return b.id===bid; });
+        var prevHash = idx>=0 ? S.branches[idx].codeHash : '';
+        if(!d.codeHash && prevHash) d.codeHash = prevHash;
+        if(idx>=0) S.branches[idx] = d; else S.branches.push(d);
+        resetBaseline(); scheduleRefresh();
+      }
+      markRoleLoaded('ownBranch');
+    }, function(e){ markRoleLoaded('ownBranch'); }));
+    FB.unsubs.push(db.collection('branchSecrets').doc(bid).onSnapshot(function(doc){
+      if(doc.exists){
+        var b = branchById(bid);
+        var h = (doc.data()||{}).codeHash || '';
+        if(b && h && b.codeHash !== h){ b.codeHash = h; resetBaseline(); }
+      }
+      markRoleLoaded('ownSecret');
+    }, function(e){ markRoleLoaded('ownSecret'); }));
     FB.unsubs.push(db.collection('stock').doc(bid).onSnapshot(function(doc){
       var m = {}; if(doc.exists) m[bid] = (doc.data()||{}).entries || {};
       var ch = JSON.stringify(m) !== JSON.stringify(S.stock); S.stock = m;
-      if(ch && FB.bootDone){ lastSynced = buildSyncedRep(); scheduleRefresh(); }
+      if(ch && FB.bootDone){ resetBaseline(); scheduleRefresh(); }
       markRoleLoaded('stock');
     }, function(e){ markRoleLoaded('stock'); }));
     FB.unsubs.push(db.collection('standing').doc(bid).onSnapshot(function(doc){
       var m = {}; if(doc.exists) m[bid] = (doc.data()||{}).items || {};
       var ch = JSON.stringify(m) !== JSON.stringify(S.standing); S.standing = m;
-      if(ch && FB.bootDone){ lastSynced = buildSyncedRep(); scheduleRefresh(); }
+      if(ch && FB.bootDone){ resetBaseline(); scheduleRefresh(); }
       markRoleLoaded('standing');
     }, function(e){ markRoleLoaded('standing'); }));
   }
@@ -2856,6 +4521,7 @@ function initFirebase(){
       auth.onAuthStateChanged(function(user){
         if(user){
           FB.ready = true;
+          FB.uid = user.uid;
           if(!listenersStarted){ listenersStarted = true; startBootListeners(); }
         } else {
           auth.signInAnonymously().catch(function(){ bootFail('رابطے میں مسئلہ — دوبارہ کوشش کریں۔'); });
